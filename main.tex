@@ -1,0 +1,1729 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[catalan]{babel}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{booktabs,longtable,array,multirow}
+\usepackage{enumitem}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\setlength{\headheight}{14pt}
+\usepackage[skins,breakable]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,patterns,calc}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\numberwithin{equation}{section}
+\renewcommand{\arraystretch}{1.15}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Colada contínua del coure}
+\fancyhead[R]{\small\itshape\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+
+% ---------- Macros ----------
+\newcommand{\pd}[2]{\dfrac{\partial #1}{\partial #2}}
+\newcommand{\Cst}{{C_p^{*}}}
+\newcommand{\Tcu}{T_{\mathrm{cu}}}
+\newcommand{\Tmot}{T_{\mathrm{motlle}}}
+\newcommand{\Taig}{T_{\mathrm{aigua}}}
+\newcommand{\Tamb}{T_{\mathrm{amb}}}
+\newcommand{\Lmot}{L_{\mathrm{motlle}}}
+\newcommand{\Ltot}{L_{\mathrm{total}}}
+\newcommand{\qext}{\dot q_{\mathrm{ext}}}
+\newcommand{\rd}{\mathrm{d}}
+
+% ---------- Quadres de colors ----------
+\newtcolorbox{finalitat}[1][]{enhanced,breakable,colback=blue!4,colframe=blue!55!black,
+	fonttitle=\bfseries\small,title={Per què es fa això? (finalitat)},boxrule=0.5pt,arc=2pt,
+	left=5pt,right=5pt,top=3pt,bottom=3pt,#1}
+\newtcolorbox{resultat}[1][]{enhanced,breakable,colback=green!5,colframe=green!40!black,
+	fonttitle=\bfseries\small,title={Resultat clau},boxrule=0.5pt,arc=2pt,
+	left=5pt,right=5pt,top=3pt,bottom=3pt,#1}
+\newtcolorbox{nota}[1][Nota]{enhanced,breakable,colback=gray!8,colframe=gray!60!black,
+	fonttitle=\bfseries\small,title={#1},boxrule=0.5pt,arc=2pt,
+	left=5pt,right=5pt,top=3pt,bottom=3pt}
+
+\theoremstyle{definition}
+\newtheorem{hip}{Hipòtesi}
+
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,columns=fullflexible,
+	keepspaces=true,showstringspaces=false}
+
+\title{\textbf{Modelització Tèrmica i Fluidodinàmica\\del Procés de Colada Contínua del Coure}\\[0.6em]
+	\large Formulació, mètode numèric i verificació}
+\author{}
+\date{\today}
+
+\begin{document}
+	\maketitle
+	
+	\begin{abstract}
+		Es presenta un model axisimètric, estacionari i de canvi de fase (mètode de l'entalpia) per a la colada contínua de barres de coure. El model acobla tres fenòmens: (i) la conducció de calor amb advecció i alliberament de calor latent a la zona pastosa, (ii) la contracció volumètrica de la barra per solidificació, que determina el radi $R(z)$ i la formació d'un \emph{air gap} dins del motlle, i (iii) els contorns no lineals de transferència de calor (conducció i radiació a l'air gap; esprais d'aigua en règim de Leidenfrost i radiació a la nau). Es deriven pas a pas totes les equacions, es justifiquen les hipòtesis, es discuteix per què l'esquema numèric inicial no és fiable i es proposa un esquema implícit, conservatiu i robust, amb el seu algorisme i la seva verificació numèrica, inclosa la comprovació, amb un solucionador 2D de l'equació completa, que negligir la conducció axial és acceptable. El resultat principal, el gruix de crosta a la sortida del motlle, depèn sobretot del model de contacte i d'air gap, de manera que se n'obté un interval i no un valor puntual; la calor extreta al motlle és l'observable que permet calibrar-lo. Totes les relacions es dedueixen a partir de principis elementals (conservació de la massa i de l'energia, llei de Fourier, llei de Stefan--Boltzmann), i les solucions de referència que s'usen per verificar el codi es dedueixen a l'annex.
+	\end{abstract}
+	
+	\tableofcontents
+	\newpage
+	
+	%=====================================================================
+	\part{Fonaments}
+	%=====================================================================
+	\section{Visió global del treball}\label{sec:global}
+	%=====================================================================
+	
+	\subsection{Objectiu}
+	L'objectiu del projecte és construir una eina de simulació que, a partir de les condicions d'operació d'una línia de colada contínua de coure (temperatura d'abocament, velocitat d'extracció, cabals d'aigua, geometria del motlle), calculi el camp de temperatures dins de la barra i en dedueixi indicadors d'enginyeria útils per decidir quines condicions d'operació són segures i productives.
+	
+	\subsection{Preguntes d'enginyeria que el model ha de respondre}
+	\begin{enumerate}[label=\textbf{Q\arabic*.},leftmargin=2.4em]
+		\item Quin és el camp de temperatures $T(r,z)$ a tota la barra?
+		\item Quina és la forma i la profunditat del \emph{pou líquid} (regió encara líquida o pastosa)? Això determina on és segur tallar o doblegar la barra.
+		\item Quin gruix té la crosta sòlida a la sortida del motlle? Si és massa prima, pot trencar-se (\emph{breakout}).
+		\item Com evoluciona l'air gap $R_a(z)$ dins del motlle i quant redueix l'extracció de calor?
+		\item Quina és la \emph{finestra de velocitats} $v_z$ (i de cabals d'aigua) que dóna una crosta suficient sense perdre productivitat?
+	\end{enumerate}
+	
+	\subsection{Idea central: un problema amb realimentació}
+	La dificultat del problema és que \emph{la geometria depèn de la temperatura i la temperatura depèn de la geometria}. La figura~\ref{fig:cicle} resumeix el cicle d'acoblament: la temperatura fixa la densitat; la densitat mitjana fixa el radi; el radi fixa l'air gap i, per tant, els fluxos de calor al contorn; i aquests fluxos tornen a determinar la temperatura. Aquest cicle és la raó per la qual el model necessita iteracions a cada pas axial (secció~\ref{sec:acoblament}).
+	
+	\begin{figure}[H]
+		\centering
+		\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,minimum width=3.4cm,minimum height=1cm,fill=blue!5},
+			inp/.style={draw,rounded corners,align=center,minimum width=3.4cm,minimum height=1cm,fill=orange!10},
+			>={Stealth[length=2.5mm]}]
+			\node[box] (T) {Camp de temperatures\\ $T(r,z)$};
+			\node[box,right=1.6cm of T] (rho) {Densitat\\ $\rho(T)$ i $\bar\rho(z)$};
+			\node[box,below=1.2cm of rho] (R) {Radi $R(z)$\\ air gap $R_a(z)$};
+			\node[box,below=1.2cm of T] (q) {Fluxos de contorn\\ $\qext(z)$};
+			\node[inp,left=1.6cm of T] (in) {Dades d'entrada\\ $T_0,\ v_z,\ W(z),\dots$};
+			\draw[->,thick] (T)--(rho);
+			\draw[->,thick] (rho)--(R);
+			\draw[->,thick] (R)--(q);
+			\draw[->,thick] (q)--(T);
+			\draw[->,thick,orange!70!black] (in)--(T);
+			\draw[->,thick,orange!70!black] (in) |- (q);
+		\end{tikzpicture}
+		\caption{Cicle d'acoblament del model. Les fletxes blaves són relacions derivades en aquest document; les taronges són dades imposades per l'operació.}\label{fig:cicle}
+	\end{figure}
+	
+	\subsection{Com llegir aquest document}
+	El document segueix l'ordre lògic \emph{fonaments $\to$ model físic $\to$ mètode numèric $\to$ verificació}. Cada secció comença indicant la seva finalitat, i cada resultat es dedueix a partir de principis elementals. Les solucions de referència que s'usen per verificar el codi es dedueixen a l'annex~\ref{ann:ref}, i les eines numèriques bàsiques (Newton, Thomas) a l'annex~\ref{ann:num}. S'utilitzen tres tipus de requadres:
+	
+	\begin{itemize}[leftmargin=1.5em]
+		\item \colorbox{blue!8}{\textbf{Per què es fa això?}} explica la finalitat d'un pas.
+		\item \colorbox{green!10}{\textbf{Resultat clau}} destaca l'expressió que s'utilitzarà després.
+		\item \colorbox{gray!15}{\textbf{Nota}} aclareix un detall, una limitació o una comprovació.
+	\end{itemize}
+	
+	%=====================================================================
+	\section{Notació i unitats}\label{sec:notacio}
+	%=====================================================================
+	Per mantenir la coherència en tot el document s'utilitza la notació unificada següent. Les temperatures es donen en $^\circ$C, \textbf{excepte a les lleis de radiació}, on s'han d'usar kelvin ($T^K=T+273{,}15$); es marca amb l'exponent $K$.
+	
+	\begin{longtable}{@{}p{2.6cm}p{8.6cm}p{2.6cm}@{}}
+		\toprule
+		\textbf{Símbol} & \textbf{Descripció} & \textbf{Unitats}\\
+		\midrule
+		\endhead
+		\multicolumn{3}{@{}l}{\textit{Coordenades i geometria}}\\
+		$r$, $z$ & coordenades radial i axial & m\\
+		$\eta=r/R(z)$ & coordenada radial adimensional ($\eta\in[0,1]$) & --\\
+		$R_0$ & radi interior del motlle & m\\
+		$R(z)$ & radi extern de la barra de coure & m\\
+		$R_a(z)=R_0-R(z)$ & gruix de l'espai d'aire (\emph{air gap}) & m\\
+		$R_e$ & radi exterior de la paret del motlle & m\\
+		$\Lmot$, $\Ltot$ & longitud del motlle i de la línia fins al tall & m\\[3pt]
+		\multicolumn{3}{@{}l}{\textit{Temperatures}}\\
+		$T(r,z)$ & camp de temperatures & $^\circ$C\\
+		$T_0$ & temperatura d'abocament del coure ($T_0>T_l$) & $^\circ$C\\
+		$T_l$ & temperatura del líquidus ($1085\,^\circ$C) & $^\circ$C\\
+		$T_s$ & temperatura del sòlidus & $^\circ$C\\
+		$\Delta T_{\mathrm{reg}}$ & interval mínim de regularització $T_l-T_s$ & K\\
+		$\Tcu(z)=T(R(z),z)$ & temperatura de la superfície de la barra & $^\circ$C\\
+		$\Tmot$ & temperatura de la paret (cara calenta) del motlle & $^\circ$C\\
+		$T_w$ & temperatura de l'aigua de refrigeració del motlle & $^\circ$C\\
+		$\Taig$ & temperatura de l'aigua dels esprais & $^\circ$C\\
+		$\Tamb$ & temperatura ambient de la nau & $^\circ$C\\[3pt]
+		\multicolumn{3}{@{}l}{\textit{Propietats termofísiques}}\\
+		$\rho_l,\rho_s,\rho_m$ & densitat del líquid, del sòlid i de la zona pastosa & kg/m$^3$\\
+		$\bar\rho(z)$ & densitat mitjana de la secció transversal & kg/m$^3$\\
+		$C_{p,l},C_{p,s},C_{p,m}$ & capacitat calorífica específica a pressió constant & J/(kg$\cdot$K)\\
+		$\Cst(T)$ & capacitat calorífica equivalent (inclou la calor latent) & J/(kg$\cdot$K)\\
+		$k_l,k_s,k_m$ & conductivitat tèrmica & W/(m$\cdot$K)\\
+		$k_a$, $k_{\mathrm{motlle}}$ & conductivitat de l'aire i de la paret del motlle & W/(m$\cdot$K)\\
+		$L_f$ & calor latent de fusió & J/kg\\
+		$\alpha=k/(\rho C_p)$ & difusivitat tèrmica & m$^2$/s\\
+		$\alpha_L$ & coeficient de dilatació lineal del sòlid & K$^{-1}$\\
+		$\varepsilon_{cu},\varepsilon_{\mathrm{motlle}}$ & emissivitat del coure i de la paret interior del motlle & --\\
+		$\sigma$ & constant de Stefan--Boltzmann ($5{,}670\times10^{-8}$) & W/(m$^2\cdot$K$^4$)\\[3pt]
+		\multicolumn{3}{@{}l}{\textit{Fases i termodinàmica}}\\
+		$f_l$, $f_s=1-f_l$ & fracció \emph{volumètrica} de líquid i de sòlid & --\\
+		$g_l$ & fracció \emph{màssica} de líquid & --\\
+		$h(T)$ & entalpia específica & J/kg\\
+		$S_L(r,z)$ & font volumètrica de calor latent & W/m$^3$\\[3pt]
+		\multicolumn{3}{@{}l}{\textit{Cinemàtica i fluxos}}\\
+		$v_z$ & velocitat axial d'extracció & m/s\\
+		$\dot m$ & cabal màssic & kg/s\\
+		$W(z)$ & densitat de flux màssic d'aigua de l'esprai & kg/(m$^2\cdot$s)\\
+		$\dot q$ & flux de calor per unitat d'àrea & W/m$^2$\\
+		$\dot Q$ & potència tèrmica total & W\\
+		$h_c$, $h_{\mathrm{gap}}$ & conductància de contacte; conductància equivalent de l'air gap & W/(m$^2\cdot$K)\\
+		$h_w$, $h_{\mathrm{nat}}$, $h_{\mathrm{esprai}}$ & coeficients de convecció (aigua al motlle; natural; esprai) & W/(m$^2\cdot$K)\\
+		$A$, $n$, $B$ & paràmetres de la correlació de Nozaki & vegeu secció~\ref{sec:zona2}\\
+		\bottomrule
+	\end{longtable}
+	
+	\begin{nota}
+		En el coure pur ($T_s\approx T_l$) s'usarà $T_s=T_l-\Delta T_{\mathrm{reg}}$ amb $\Delta T_{\mathrm{reg}}$ petit (secció~\ref{sec:regul}).
+	\end{nota}
+	
+	%=====================================================================
+	\section{Hipòtesis del model}\label{sec:hipotesis}
+	%=====================================================================
+	\begin{finalitat}
+		Un model és una simplificació conscient de la realitat. Aquí es declaren totes les hipòtesis en un sol lloc, amb la seva justificació, el rang en què són vàlides i què cal fer si deixen de ser-ho. Això permet saber \emph{què} afirma el model i \emph{quan} es pot confiar en els resultats.
+	\end{finalitat}
+	
+	\begin{hip}[Règim permanent i axisimetria]\label{hip:perm}
+		El camp $T(r,z)$ no depèn del temps ni de l'angle azimutal. És el règim habitual d'una colada contínua estable; els transitoris d'arrencada o de canvi de velocitat queden fora de l'abast.
+	\end{hip}
+	
+	\begin{hip}[Propietats constants per fase]\label{hip:props}
+		$\rho$, $C_p$ i $k$ són constants dins de cada fase pura ($\rho_l,C_{p,l},k_l$ per al líquid; $\rho_s,C_{p,s},k_s$ per al sòlid). A la zona pastosa es construeixen amb lleis de mescla (secció~\ref{sec:fase}).
+	\end{hip}
+	
+	\begin{hip}[Velocitat axial uniforme]\label{hip:vz}
+		$v_z(r,z)=v_z$ és uniforme a tota la secció i constant al llarg de la barra: la crosta sòlida és arrossegada pels rodets, i el nucli líquid es mou amb ella.
+	\end{hip}
+	
+	\begin{hip}[Conducció axial negligible (opcional)]\label{hip:axial}
+		El terme $\partial_z(k\,\partial_zT)$ és molt menor que l'advecció quan el nombre de Péclet axial és gran (secció~\ref{sec:energia}). Com que això és una \emph{simplificació}, la formulació completa (amb conducció axial) es conserva a tot el document i la reducció s'aplica només a la fase numèrica. Es comprova numèricament a la secció~\ref{sec:axial}.
+	\end{hip}
+	
+	\begin{hip}[Contracció per conservació de la massa]\label{hip:massa}
+		El radi $R(z)$ s'obté imposant que el cabal màssic sigui el mateix a tota secció, usant la densitat mitjana de la secció (secció~\ref{sec:radi}).
+	\end{hip}
+	
+	\begin{hip}[Nucli líquid sense convecció]\label{hip:conv}
+		No es modelitza el moviment convectiu natural o forçat dins del pou líquid. Com a ampliació, es pot incorporar una conductivitat efectiva $k_{\mathrm{eff}}>k_l$.
+	\end{hip}
+	
+	\begin{hip}[Superfícies grises i difuses]\label{hip:gris}
+		Les superfícies radiants són opaques, grises i difuses (emissivitat $\varepsilon$ independent de la longitud d'ona i de la direcció; reflectivitat $1-\varepsilon$).
+	\end{hip}
+	
+	\begin{table}[H]
+		\centering\small
+		\begin{tabular}{@{}p{3.3cm}p{5.2cm}p{6.2cm}@{}}
+			\toprule
+			\textbf{Hipòtesi} & \textbf{Falla quan\dots} & \textbf{Què fer\dots}\\
+			\midrule
+			H\ref{hip:perm} (permanent) & arrencada, canvis de $v_z$ & model transitori (afegir $\rho\,\partial_th$)\\
+			H\ref{hip:props} (propietats) & $T$ molt allunyada de la de referència dins d'una fase & $k(T)$, $C_p(T)$ tabulades\\
+			H\ref{hip:vz} (velocitat) & $\Delta\rho/\rho$ gran (error $\sim5\,\%$ ara) & formulació lagrangiana / velocitat radial\\
+			H\ref{hip:axial} (sense cond.\ axial) & $v_z$ molt baixa o prop del final del pou & resoldre el 2D el·líptic complet\\
+			H\ref{hip:massa} (massa) & el líquid del nucli s'alimenta des de dalt & $R(z)$ a partir de la crosta només\\
+			H\ref{hip:conv} (nucli estàtic) & agitació / convecció intensa & $k_{\mathrm{eff}}$\\
+			H\ref{hip:gris} (grisa) & superfície molt oxidada de forma heterogènia & $\varepsilon(T)$\\
+			\bottomrule
+		\end{tabular}
+		\caption{Resum de les hipòtesis, el seu rang de validesa i l'acció correctiva.}
+	\end{table}
+	
+	\subsection{Justificació de la constància de les propietats en fase pura}
+	Tractar $\rho$, $C_p$ i $k$ com a constants dins de cada fase es justifica per tres raons:
+	
+	\begin{enumerate}[leftmargin=1.5em]
+		\item \textbf{Feble sensibilitat a la temperatura dins d'una mateixa fase.} Per al coure, les variacions de la conductivitat $k(T)$ i de la capacitat calorífica $C_p(T)$ durant la fase sòlida ($T<T_s$) o líquida ($T>T_l$) són d'un ordre de magnitud molt menor que el canvi que pateixen aquestes propietats durant el canvi de fase ($T_s\le T\le T_l$).
+		\item \textbf{Incompressibilitat i baixa dilatació tèrmica.} En fase líquida, la variació de volum amb la temperatura és negligible davant del salt brusc de densitat de la solidificació ($\rho_l\to\rho_s$).
+		\item \textbf{Eficiència computacional i simplificació analítica.} Propietats constants per fases simplifiquen enormement les EDP i el seu tractament numèric.
+	\end{enumerate}
+	
+	\begin{nota}[Dilatació tèrmica del sòlid]
+		En fase líquida la variació de volum amb la temperatura és negligible davant del salt de la solidificació. En fase sòlida no ho és, com es veu a continuació. Un sòlid isòtrop que s'escalfa un $\Delta T$ s'allarga, en cada direcció, un factor $1+\alpha_L\Delta T$ (aquesta és la definició del coeficient de dilatació lineal $\alpha_L$); el volum es multiplica per $(1+\alpha_L\Delta T)^3\approx1+3\alpha_L\Delta T$, a primer ordre perquè $\alpha_L\Delta T\ll1$. Amb $\alpha_L\approx17$--$20\times10^{-6}\,\mathrm{K}^{-1}$ i $\Delta T\sim10^3$\,K, la contracció volumètrica entre $T_s$ i l'ambient és de diversos per cent, del mateix ordre que la de solidificació ($\approx4$--$5\,\%$). Com que la massa es conserva, $\rho=m/V$ i
+		\begin{equation}\label{eq:rhosT}
+			\rho_s(T)=\frac{\rho_s^{*}}{1+3\alpha_L\,(T-T_s)},\qquad T<T_s,\quad \rho_s^{*}=\rho_s(T_s).
+		\end{equation}
+		Per tant, $\rho_s$ constant és adequada dins del motlle i al principi de la Zona~2, però no al llarg de tota la línia. La llei~\eqref{eq:rhosT} és una extensió opcional que fa que $R_{\min}$ depengui de $z$ (secció~\ref{sec:radi}).
+	\end{nota}
+	
+	\begin{nota}[Limitacions conegudes, que s'han de tenir presents en interpretar resultats]\label{nota:lim}
+		\textbf{(i)} Amb $v_z$ uniforme i $\rho$ variable, la continuïtat local exigiria un petit flux radial que es negligeix; l'error màxim al terme advectiu és de l'ordre de $\rho_s/\rho_l-1\approx5\,\%$. \textbf{(ii)} El radi es calcula amb la densitat mitjana de \emph{tota} la secció, és a dir, suposa que el nucli líquid es contrau amb la crosta. A la pràctica el líquid pot ser realimentat des de dalt i l'air gap real depèn només de la contracció de la crosta; el model dóna per tant una \emph{cota superior} de l'air gap. Ambdues limitacions es discuteixen a la secció~\ref{sec:ampl}.
+	\end{nota}
+	
+	%=====================================================================
+	\section{El procés industrial de colada contínua}\label{sec:proces}
+	%=====================================================================
+	\begin{finalitat}
+		Abans de formular res, cal entendre el procés físic: què passa, en quin ordre, i quines variables d'operació hi intervenen. Això justifica després quines zones, quines equacions i quins contorns s'inclouen al model.
+	\end{finalitat}
+	
+	El coure fos s'injecta a alta temperatura a la part superior d'un motlle cilíndric de coure o llautó refrigerat interiorment per aigua. La temperatura d'abocament inicial compleix $T_0>T_l\approx1085\,^\circ$C. Aquest excés per sobre del punt de fusió s'anomena \emph{superescalfament}. Es manté de forma controlada per evitar la solidificació prematura del metall a la panera d'abocament i per afavorir la neteja d'inclusions abans de l'entrada al motlle.
+	
+	A mesura que la barra avança en la direcció axial $+z$ a una velocitat d'extracció $v_z$, la calor s'evacua radialment cap a les parets refrigerades i la solidificació s'inicia des del contorn exterior cap a l'eix central ($r=0$). El procés es divideix en dues zones amb mecanismes de refredament diferents (figura~\ref{fig:proces}):
+	
+	\begin{itemize}[leftmargin=1.5em]
+		\item \textbf{Zona 1 (motlle, $0\le z\le\Lmot$):} la calor surt de la barra cap al motlle per conducció a través de l'air gap i per radiació, i el motlle l'evacua cap a l'aigua.
+		\item \textbf{Zona 2 (refredament secundari, $\Lmot<z\le\Ltot$):} la barra surt del motlle i es refreda directament amb esprais d'aigua pressuritzada i per radiació cap a la nau.
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\begin{tikzpicture}[scale=0.85,>={Stealth[length=2mm]}]
+			\fill[gray!35] (0,1.9) rectangle (5,2.3);
+			\fill[gray!35] (0,-2.3) rectangle (5,-1.9);
+			\draw (0,1.9) rectangle (5,2.3);
+			\draw (0,-2.3) rectangle (5,-1.9);
+			\node at (2.5,2.65) {\small Motlle refrigerat per aigua};
+			\draw[thick] (0,1.9) .. controls (2.5,1.88) and (4,1.75) .. (5,1.7) -- (11,1.62);
+			\draw[thick] (0,-1.9) .. controls (2.5,-1.88) and (4,-1.75) .. (5,-1.7) -- (11,-1.62);
+			\draw[dashed,red!70!black,thick] (0,1.8) .. controls (3,1.3) and (7,0.8) .. (9.5,0);
+			\draw[dashed,red!70!black,thick] (0,-1.8) .. controls (3,-1.3) and (7,-0.8) .. (9.5,0);
+			\node[red!70!black] at (3.2,0) {\small Pou líquid};
+			\node at (8.3,0.85) {\small Crosta sòlida};
+			\draw[<->] (4.6,1.9) -- (4.6,1.72);
+			\draw[->] (5.5,2.25) -- (4.65,1.82);
+			\node[font=\scriptsize,anchor=west] at (5.5,2.35) {air gap $R_a(z)$};
+			\foreach \x in {6.2,7.4,8.6,9.8}{
+				\draw[->,blue!60!black] (\x,2.9) -- (\x,1.85);
+				\draw[->,blue!60!black] (\x,-2.9) -- (\x,-1.85);}
+			\node[blue!60!black,font=\small] at (8,3.2) {Esprais d'aigua};
+			\draw[->] (0,-3.4) -- (11.6,-3.4) node[right] {$z$};
+			\draw (0,-3.3) -- (0,-3.5) node[below] {$0$};
+			\draw (5,-3.3) -- (5,-3.5) node[below] {$\Lmot$};
+			\draw (11,-3.3) -- (11,-3.5) node[below] {$\Ltot$};
+			\node at (2.5,-2.75) {\small Zona 1};
+			\node at (8,-2.75) {\small Zona 2};
+			\draw[<->] (-0.5,0) -- (-0.5,1.9) node[midway,left] {$R_0$};
+			\draw[->,thick] (-1.6,0) -- (-0.9,0);
+			\node[font=\scriptsize,align=center] at (-1.6,-0.5) {coure fos\\$T_0>T_l$};
+		\end{tikzpicture}
+		\caption{Esquema (no a escala) d'una secció longitudinal. La línia discontínua marca el límit del pou líquid. L'air gap es forma perquè la barra es contreu en solidificar.}\label{fig:proces}
+	\end{figure}
+	
+	\subsection{Per què $v_z$ és la variable d'operació crítica}
+	\begin{itemize}[leftmargin=1.5em]
+		\item \textbf{A la sortida del motlle ($z=\Lmot$):} la barra presenta una crosta sòlida externa que suporta la pressió del nucli, que encara es troba en estat líquid o pastós (en una colada vertical, pressió ferrostàtica).
+		\item \textbf{Si $v_z$ és excessivament elevada:} el temps de residència al motlle ($t=\Lmot/v_z$) disminueix i la crosta és massa prima. La pressió del nucli líquid pot superar el límit elàstic de la crosta i provocar-ne la ruptura (\emph{breakout}).
+		\item \textbf{Si $v_z$ és excessivament baixa:} es redueix la productivitat. A més, en augmentar el temps de residència, la crosta s'engruixeix i canvien les velocitats de refredament a la zona pastosa, cosa que pot afavorir una microestructura més grollera (grans dendrítics gruixuts).
+	\end{itemize}
+	
+	\begin{nota}[Escala del gruix de crosta]
+		Prop de la superfície, abans que la curvatura i el nucli intervinguin, el creixement de la crosta és semblant al d'un sòlid semiinfinit que solidifica des d'una paret freda: $\delta(t)\approx2\lambda\sqrt{\alpha_s\,t}$, amb $\lambda$ una constant que depèn del nombre de Stefan (deducció a l'annex~\ref{ann:ref}). Com que $t=z/v_z$, el gruix a la sortida del motlle escala com $\delta(\Lmot)\propto v_z^{-1/2}$. Aquesta llei serveix de \emph{comprovació de coherència} dels resultats del model.
+	\end{nota}
+	
+	%=====================================================================
+	\part{Model físico-matemàtic}
+	%=====================================================================
+	\section{Comportament radial amb massa variable}\label{sec:radi}
+	%=====================================================================
+	\begin{finalitat}
+		Quan el coure solidifica, la seva densitat augmenta ($\rho_l\to\rho_s$) i, per conservació de la massa, la barra es fa més prima. Aquesta secció quantifica aquest efecte: deriva el radi $R(z)$ a partir de la temperatura. Aquest radi determina l'air gap (secció~\ref{sec:zona1}), que és la resistència tèrmica dominant dins del motlle.
+	\end{finalitat}
+	
+	\subsection{Modelització de la densitat del metall}
+	A l'entrada del motlle ($z=0$) tot el metall és líquid a $T_0>T_l$:
+	\begin{equation}
+		\rho(r,0)=\rho_l\qquad\forall\,r\in[0,R_0].
+	\end{equation}
+	A mesura que la temperatura disminueix, la densitat varia segons la fase:
+	\begin{equation}\label{eq:rho}
+		\rho(T)=
+		\begin{cases}
+			\rho_l, & T>T_l,\\[2pt]
+			\rho_l+(\rho_s-\rho_l)\dfrac{T_l-T}{T_l-T_s}, & T_s\le T\le T_l,\\[8pt]
+			\rho_s, & T<T_s .
+		\end{cases}
+	\end{equation}
+	La interpolació lineal a la zona pastosa no és arbitrària: és equivalent a la llei de mescles volumètrica $\rho_m=f_l\rho_l+(1-f_l)\rho_s$ amb $f_l$ lineal en $T$ (secció~\ref{sec:fase}), de manera que la densitat és contínua a $T_l$ i a $T_s$.
+	
+	\subsection{Deducció del radi de la barra $R(z)$}
+	Considerem un disc diferencial de barra de gruix $\rd z$ comprès entre $r=0$ i el radi exterior $r=R(z)$.
+	
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item \textbf{Element de volum.} L'element diferencial d'anell cilíndric a un radi $r$ és
+		\begin{equation}
+			\rd V=(2\pi r\,\rd r)\,\rd z .
+		\end{equation}
+		\item \textbf{Massa del disc.} La massa total $\rd M(z)$ s'obté integrant radialment la densitat local $\rho(r,z)$:
+		\begin{equation}
+			\rd M(z)=\int_{r=0}^{R(z)}\rho(r,z)\,\rd V=\left(\int_0^{R(z)}\rho(r,z)\,2\pi r\,\rd r\right)\rd z .
+		\end{equation}
+		\item \textbf{Densitat mitjana de la secció.} Es defineix $\bar\rho(z)$ com la massa total del disc dividida pel seu volum geomètric $V_{\mathrm{disc}}=\pi R(z)^2\rd z$:
+		\begin{equation}\label{eq:rhobar}
+			\bar\rho(z)\equiv\frac{\rd M(z)}{\pi R(z)^2\rd z}=\frac{\displaystyle\int_0^{R(z)}\rho(r,z)\,2\pi r\,\rd r}{\pi R(z)^2}.
+		\end{equation}
+		\item \textbf{Relació útil.} Aïllant la integral radial:
+		\begin{equation}\label{eq:rhobar_int}
+			\int_0^{R(z)}\rho(r,z)\,r\,\rd r=\frac{\bar\rho(z)\,R(z)^2}{2}.
+		\end{equation}
+		\item \textbf{Conservació del flux màssic en règim permanent.} El flux màssic total $\dot m$ que travessa qualsevol secció transversal ha de ser constant i igual al que entra a $z=0$:
+		\begin{equation}
+			\dot m_{\mathrm{entrada}}=\rho_l\,v_0\,A_0=\rho_l\,v_0\,\pi R_0^2 .
+		\end{equation}
+		A qualsevol posició $z$, integrant el perfil de velocitat axial $v_z(r,z)$:
+		\begin{equation}
+			\dot m(z)=\int_0^{R(z)}\rho(r,z)\,v_z(r,z)\,2\pi r\,\rd r .
+		\end{equation}
+		\item \textbf{Justificació de la hipòtesi de velocitat constant} ($v_z(r,z)=v_z$). S'assumeix que la velocitat axial és uniforme a tota la secció. Aquesta hipòtesi és altament precisa a la crosta sòlida (imposada pels rodets d'arrossegament) i constitueix una aproximació raonable al nucli líquid a efectes de balanç màssic global: com que la densitat només varia un $\sim5\,\%$, la variació de velocitat local que exigiria la continuïtat és de la mateixa mida (nota~\ref{nota:lim}). Extraient $v_z$ fora de la integral i usant~\eqref{eq:rhobar_int}:
+		\begin{equation}
+			\dot m(z)=2\pi v_z\int_0^{R(z)}\rho\,r\,\rd r=2\pi v_z\left(\frac{\bar\rho(z)R(z)^2}{2}\right)=\pi\,v_z\,\bar\rho(z)\,R(z)^2 .
+		\end{equation}
+		\item \textbf{Igualació.} Com que la màquina imposa $v_z=v_0$:
+		\begin{equation}
+			\rho_l\,v_0\,\pi R_0^2=\pi\,v_0\,\bar\rho(z)\,R(z)^2
+			\quad\Longrightarrow\quad R(z)^2=R_0^2\,\frac{\rho_l}{\bar\rho(z)} .
+		\end{equation}
+	\end{enumerate}
+	
+	\begin{resultat}
+		\begin{equation}\label{eq:R}
+			R(z)=R_0\sqrt{\frac{\rho_l}{\bar\rho(z)}},\qquad R_a(z)=R_0-R(z).
+		\end{equation}
+		Com que durant el refredament la densitat augmenta ($\bar\rho(z)\ge\rho_l$), es dedueix rigorosament que el radi es redueix ($R(z)\le R_0$). El radi mínim teòric s'assoleix quan tota la secció s'ha solidificat ($\bar\rho=\rho_s$):
+		\begin{equation}\label{eq:Rmin}
+			R_{\min}=R_0\sqrt{\frac{\rho_l}{\rho_s}} .
+		\end{equation}
+	\end{resultat}
+	
+	\subsection{Densitat mitjana en coordenada adimensional}
+	Amb $\eta=r/R(z)$, $r\,\rd r=R^2\eta\,\rd\eta$ i el radi es cancel·la de~\eqref{eq:rhobar}:
+	\begin{equation}\label{eq:rhobar_eta}
+		\bar\rho(z)=2\int_0^1\rho(\eta,z)\,\eta\,\rd\eta .
+	\end{equation}
+	Això és molt convenient en el càlcul numèric: la integral es fa sempre sobre $[0,1]$, amb independència del valor de $R$.
+	
+	\begin{nota}[Contracció tèrmica del sòlid]
+		Amb la llei opcional~\eqref{eq:rhosT}, $\rho_s$ passa a dependre de $T$ i $R_{\min}$ deixa de ser una constant: $R(z)$ continua decreixent a la Zona~2 a mesura que el sòlid es refreda. Sense aquesta extensió, el model infraestima la contracció total de la barra.
+	\end{nota}
+	
+	%=====================================================================
+	\section{Zona 1: resistència tèrmica de l'air gap i intercanvi al motlle}\label{sec:zona1}
+	%=====================================================================
+	\begin{finalitat}
+		A la Zona~1 la barra es desenganxa de la paret del motlle ($R<R_0$) i queda un espai anular ple d'aire. Aquest espai determina quanta calor surt de la barra: és el \emph{coll d'ampolla} tèrmic de la solidificació dins del motlle. Cal quantificar els dos mecanismes que travessen l'air gap: \textbf{conducció} (per l'aire) i \textbf{radiació} (entre superfícies). Les seves sumes donen la condició de contorn de la barra.
+	\end{finalitat}
+	
+	Com que $R(z)<R_0$, el metall es desenganxa de la paret interna del motlle, formant un espai anular buit anomenat \emph{air gap}:
+	\begin{equation}
+		R_a(z)=R_0-R(z).
+	\end{equation}
+	
+	\subsection{Conducció a través de l'air gap}\label{sec:cond_gap}
+	L'aire que omple aquest espai actua com a aïllant tèrmic de baixa conductivitat $k_a$.
+	
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item \textbf{Llei de Fourier en 1D radial.} Prenem un anell cilíndric d'aire de radi $r$ (amb $R(z)\le r\le R_0$) i longitud axial $\rd z$. L'àrea de pas és $A(r)=2\pi r\,\rd z$, que \emph{creix} amb $r$, de manera que el flux de potència és constant però el flux per unitat d'àrea no:
+		\begin{equation}
+			\dot Q_{\mathrm{cond}}=-k_a\,A(r)\,\frac{\rd T}{\rd r}=-k_a\,(2\pi r\,\rd z)\,\frac{\rd T}{\rd r}.
+		\end{equation}
+		\item \textbf{Separació de variables} entre la superfície exterior del coure ($r=R(z)$, $T=\Tcu(z)$) i la paret interior del motlle ($r=R_0$, $T=\Tmot$):
+		\begin{equation}
+			\dot Q_{\mathrm{cond}}\,\frac{\rd r}{r}=-2\pi k_a\,\rd z\,\rd T .
+		\end{equation}
+		\item \textbf{Integració} a ambdós costats:
+		\begin{align}
+			\dot Q_{\mathrm{cond}}\int_{R(z)}^{R_0}\frac{\rd r}{r}&=-2\pi k_a\,\rd z\int_{\Tcu(z)}^{\Tmot}\rd T,\\
+			\dot Q_{\mathrm{cond}}\,\Big[\ln r\Big]_{R(z)}^{R_0}&=-2\pi k_a\,\rd z\,\big(\Tmot-\Tcu(z)\big),\\
+			\dot Q_{\mathrm{cond}}\,\ln\!\left(\frac{R_0}{R(z)}\right)&=2\pi k_a\,\rd z\,\big(\Tcu(z)-\Tmot\big),\\
+			\dot Q_{\mathrm{cond}}&=\frac{2\pi k_a\,\rd z}{\ln\!\big(R_0/R(z)\big)}\,\big(\Tcu(z)-\Tmot\big).
+		\end{align}
+		\item \textbf{Flux específic referit a la superfície de la barra.} Dividint per l'àrea $A_1=2\pi R(z)\,\rd z$:
+		\begin{equation}\label{eq:qcd}
+			\dot q_{\mathrm{cd}}(z)=\frac{\dot Q_{\mathrm{cond}}}{2\pi R(z)\,\rd z}=\frac{k_a}{R(z)\ln\!\big(R_0/R(z)\big)}\,\big[\Tcu(z)-\Tmot\big].
+		\end{equation}
+	\end{enumerate}
+	
+	\begin{nota}[Límit de gap fi]
+		Quan $R_a\ll R_0$, $\ln(R_0/R)\approx R_a/R$ i~\eqref{eq:qcd} es redueix a $\dot q_{\mathrm{cd}}\approx k_a\,(\Tcu-\Tmot)/R_a$, la conducció plana habitual. Això confirma la fórmula i mostra que la conductància de l'air gap és $\approx k_a/R_a$: amb $k_a\sim0{,}05$--$0{,}1\,\mathrm{W/(m\,K)}$ i $R_a\sim1\,$mm, és de l'ordre de $10^{2}\,\mathrm{W/(m^2K)}$, ordres de magnitud inferior a la d'un contacte metàl·lic.
+	\end{nota}
+	
+	\begin{nota}[Contacte metall--motlle: regularització]\label{corr:hc}
+		La fórmula~\eqref{eq:qcd} divergeix quan $R\to R_0$ (el logaritme tendeix a zero), cosa físicament irreal: quan la barra toca el motlle no hi ha una conductància infinita, sinó una resistència de contacte finita. Es modelitza amb la \emph{conductància de contacte} $h_c$ (W/(m$^2$K)): el flux a través de la interfase és $h_c\,\Delta T$. Contacte i air gap actuen en sèrie: comparteixen el mateix flux $\dot q$ i les diferències de temperatura se sumen,
+		\begin{equation}
+			\Tcu-\Tmot=\dot q\left(\frac1{h_c}+\frac1{h_{\mathrm{cd}}}\right),\qquad h_{\mathrm{cd}}=\frac{k_a}{R\ln(R_0/R)}\ \text{(de~\eqref{eq:qcd})}.
+		\end{equation}
+		Aïllant $\dot q=h_{\mathrm{gap}}(\Tcu-\Tmot)$:
+		\begin{equation}\label{eq:hgap}
+			\dot q_{\mathrm{cd}}=h_{\mathrm{gap}}\,(\Tcu-\Tmot),\qquad
+			h_{\mathrm{gap}}=\left[\frac1{h_c}+\frac{R\ln(R_0/R)}{k_a}\right]^{-1}.
+		\end{equation}
+		Aquesta expressió és contínua i derivable, tendeix a $h_c$ quan $R_a\to0$ (contacte) i a~\eqref{eq:qcd} quan $h_c\to\infty$. El valor de $h_c$ és un paràmetre a calibrar amb dades de planta.
+	\end{nota}
+	
+	\subsection{Radiació entre la barra i el motlle (model de Christiansen)}\label{sec:rad_gap}
+	Per avaluar la transferència per radiació entre la superfície exterior de la barra (superfície~1, àrea $A_1=2\pi R(z)\rd z$) i la paret interior del motlle (superfície~2, àrea $A_2=2\pi R_0\rd z$) s'utilitza el mètode de les radiositats, que és l'estàndard per a superfícies grises i difuses (hipòtesi~\ref{hip:gris}).
+	
+	\paragraph{Punt de partida: emissió i absorció.} Tot cos a temperatura $T$ (en kelvin) emet radiació tèrmica. Un cos negre (emissor ideal) emet per unitat d'àrea la potència $E_b=\sigma T^4$ (llei de Stefan--Boltzmann, $\sigma=5{,}670\times10^{-8}\,\mathrm{W/(m^2K^4)}$). Una superfície real emet una fracció $\varepsilon\le1$ (l'\emph{emissivitat}): $E=\varepsilon\sigma T^4$. Per a una superfície grisa (hipòtesi~\ref{hip:gris}) l'absorptivitat és igual a l'emissivitat (llei de Kirchhoff) i, com que és opaca, la resta de la radiació incident, $1-\varepsilon$, es reflecteix.
+	
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item \textbf{Radiositat.} Per a qualsevol superfície $i$, la radiositat $J_i$ (potència que \emph{surt} de la superfície per unitat d'àrea) és la suma de l'emissió pròpia $E_i=\varepsilon_i\sigma T_i^4$ i de la reflexió de la irradiació incident $G_i$ (una fracció $1-\varepsilon_i$ de $G_i$ es reflecteix):
+		\begin{equation}
+			J_i=E_i+(1-\varepsilon_i)\,G_i=\varepsilon_i\sigma T_i^4+(1-\varepsilon_i)\,G_i .
+		\end{equation}
+		\item \textbf{Flux net que surt de la superfície.} Per definició, $\dot q_i=J_i-G_i$. Aïllant $G_i=\dfrac{J_i-\varepsilon_i\sigma T_i^4}{1-\varepsilon_i}$ del pas anterior i substituint:
+		\begin{equation}
+			\dot q_i=J_i-\frac{J_i-\varepsilon_i\sigma T_i^4}{1-\varepsilon_i}=\frac{\varepsilon_i}{1-\varepsilon_i}\,\big(\sigma T_i^4-J_i\big)
+			\quad\Longrightarrow\quad
+			\dot Q_i=A_i\dot q_i=\frac{\sigma T_i^4-J_i}{\dfrac{1-\varepsilon_i}{\varepsilon_iA_i}} .
+		\end{equation}
+		Aquesta expressió és com una llei d'Ohm: «cabal $=$ diferència de potencial / resistència», amb potencials $\sigma T_i^4$ i $J_i$ i la \emph{resistència de superfície} $R_i=(1-\varepsilon_i)/(\varepsilon_iA_i)$.
+		\item \textbf{Intercanvi entre superfícies.} El flux net entre 1 i 2 és $\dot Q_{12}=A_1F_{12}(J_1-J_2)$, on $F_{12}$ és el factor de vista. Com que són dos cilindres concentrics i el cilindre interior és convex, \emph{tota} la radiació que surt de 1 arriba a 2: $F_{12}=1$. A més, com que la longitud és molt més gran que la diferència de radis, l'energia que surt pels extrems és negligible. Per tant, la \emph{resistència espacial} és $R_{12}=1/(A_1F_{12})=1/A_1$.
+		\item \textbf{Xarxa en sèrie.} En règim permanent, el mateix flux travessa tres resistències en sèrie (superfície~1, espai, superfície~2):
+		\begin{equation}
+			R_{\mathrm{total}}=R_1+R_{12}+R_2=\frac{1-\varepsilon_1}{\varepsilon_1A_1}+\frac1{A_1}+\frac{1-\varepsilon_2}{\varepsilon_2A_2}.
+		\end{equation}
+		\item \textbf{Potència radiada total}, amb potencial $\sigma T_1^4-\sigma T_2^4$:
+		\begin{equation}
+			\dot Q_{\mathrm{rad}}=\frac{\sigma T_1^4-\sigma T_2^4}{R_{\mathrm{total}}}=\frac{\sigma\big(T_1^4-T_2^4\big)}{\dfrac{1-\varepsilon_1}{\varepsilon_1A_1}+\dfrac1{A_1}+\dfrac{1-\varepsilon_2}{\varepsilon_2A_2}}.
+		\end{equation}
+		\item \textbf{Flux específic} $\dot q_{\mathrm{rad}}=\dot Q_{\mathrm{rad}}/A_1$:
+		\begin{equation}
+			\dot q_{\mathrm{rad}}=\frac{\sigma\big(T_1^4-T_2^4\big)}{\dfrac{1-\varepsilon_1}{\varepsilon_1}+1+\dfrac{1-\varepsilon_2}{\varepsilon_2}\dfrac{A_1}{A_2}}.
+		\end{equation}
+		\item \textbf{Relació d'àrees i simplificació.} $A_1/A_2=\dfrac{2\pi R(z)\rd z}{2\pi R_0\rd z}=\dfrac{R(z)}{R_0}$ i $\dfrac{1-\varepsilon_1}{\varepsilon_1}+1=\dfrac1{\varepsilon_1}$.
+	\end{enumerate}
+	
+	\begin{resultat}
+		Equació de Christiansen per a cilindres concèntrics (amb $T_1=\Tcu^K$ i $T_2=\Tmot^K$ en kelvin):
+		\begin{align}
+			\dot q_{\mathrm{rad}}(z)&=\frac{\sigma\Big[(\Tcu^K)^4-(\Tmot^K)^4\Big]}{\Xi(z)},\label{eq:qrad1}\\
+			\Xi(z)&=\frac1{\varepsilon_{cu}}+\left(\frac{1-\varepsilon_{\mathrm{motlle}}}{\varepsilon_{\mathrm{motlle}}}\right)\frac{R(z)}{R_0}.\label{eq:Xi}
+		\end{align}
+	\end{resultat}
+	
+	
+	\paragraph{Comprovacions de coherència de~\eqref{eq:qrad1}.}
+	\begin{itemize}[leftmargin=1.5em]
+		\item Superfícies negres ($\varepsilon_1=\varepsilon_2=1$): $\dot q=\sigma(T_1^4-T_2^4)$.
+		\item Gap molt fi ($R\to R_0$): el denominador és $1/\varepsilon_1+1/\varepsilon_2-1$, la fórmula de dues plaques paral·leles.
+		\item Motlle negre ($\varepsilon_{\mathrm{motlle}}=1$): $\dot q=\varepsilon_{cu}\sigma(T_1^4-T_2^4)$, la mateixa forma que la radiació cap a una cavitat gran (secció~\ref{sec:zona2}).
+	\end{itemize}
+	
+	\subsection{Condició de contorn global a la Zona 1}
+	La conducció i la radiació actuen en \emph{paral·lel} a través de l'air gap, de manera que els seus fluxos se sumen. El flux total evacuat a la paret $r=R(z)$ ha d'igualar el flux de conducció intern del coure segons la llei de Fourier:
+	\begin{equation}\label{eq:bc1}
+		\boxed{\begin{aligned}
+				-k(T)\left.\pd Tr\right|_{r=R(z)}&=\qext(z)\\
+				&=h_{\mathrm{gap}}\big[\Tcu-\Tmot\big]+\frac{\sigma\Big[(\Tcu^K)^4-(\Tmot^K)^4\Big]}{\Xi(z)}
+		\end{aligned}}\qquad0\le z\le\Lmot .
+	\end{equation}
+	
+	\begin{nota}[Importància relativa dels dos mecanismes]
+		A les temperatures de la superfície de la barra a l'entrada del motlle ($\sim10^3$\,K) la radiació és molt gran: $\sigma T^4\sim10^5\,\mathrm{W/m^2}$. Amb un air gap de l'ordre del mil·límetre, la conducció per l'aire és del mateix ordre. Per tant, \emph{cap dels dos termes no es pot negligir a priori}, i s'ha de mantenir el model complet. A mesura que la barra es refreda a la sortida del motlle, la radiació cau ràpidament (dependència en $T^4$) i la conducció esdevé dominant.
+	\end{nota}
+	
+	\subsection{Temperatura de la paret del motlle}\label{sec:Tmot}
+	L'hipòtesi més simple és $\Tmot=\text{const}$. És una bona primera aproximació perquè el motlle és un bon conductor i l'aigua l'evacua eficientment, però la seva temperatura real depèn del flux que rep. Es pot calcular amb un balanç de resistències tèrmiques en sèrie per unitat de longitud axial:
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{(\alph*)}]
+		\item La potència que la barra cedeix per unitat de longitud és $Q'=\qext\cdot2\pi R$ (flux per l'àrea lateral de la barra).
+		\item Aquesta potència travessa la paret del motlle (conducció cilíndrica entre $R_0$ i $R_e$; la integració és la de la secció~\ref{sec:cond_gap}): $\Delta T_{\mathrm{paret}}=Q'\,\dfrac{\ln(R_e/R_0)}{2\pi k_{\mathrm{motlle}}}$.
+		\item Després passa a l'aigua per convecció a $r=R_e$ (àrea per unitat de longitud $2\pi R_e$): $\Delta T_{\mathrm{aigua}}=\dfrac{Q'}{2\pi R_e\,h_w}$.
+	\end{enumerate}
+	Sumant les dues caigudes de temperatura a $T_w$:
+	\begin{equation}\label{eq:Tmot}
+		\Tmot=T_w+\qext\,R\left[\frac{\ln(R_e/R_0)}{k_{\mathrm{motlle}}}+\frac1{R_e\,h_w}\right].
+	\end{equation}
+	Això acobla $\Tmot$ amb $\qext$ (que depèn de $\Tmot$); es resol dins del bucle de punt fix de la secció~\ref{sec:acoblament}.
+	
+	\begin{nota}[Cas de contacte]
+		Quan $R_a=0$ ($R=R_0$), s'aplica una resistència per contacte $h_{\mathrm{contacte}}(T_{N_r,j}-\Tmot)$ per evitar la divisió per zero al logaritme. A~\eqref{eq:hgap} això és automàtic: $h_{\mathrm{gap}}\to h_c$.
+	\end{nota}
+	
+	%=====================================================================
+	\section{Zona 2: refredament secundari}\label{sec:zona2}
+	%=====================================================================
+	\begin{finalitat}
+		Fora del motlle no hi ha paret a prop: la barra es refreda per esprais d'aigua (mecanisme dominant) i per radiació cap a la nau. Aquesta secció dóna el flux de contorn de la Zona~2. La seva magnitud, que depèn dels cabals d'aigua $W(z)$ definits per l'operador, és la \emph{palanca de control} principal que el model permet explorar.
+	\end{finalitat}
+	
+	A la Zona 2 ($\Lmot<z\le\Ltot$), la barra surt del motlle i es refreda directament amb esprais d'aigua pressuritzada i a través de la radiació cap a l'ambient de la nau industrial.
+	
+	\subsection{Convecció per esprai (correlació de Nozaki)}
+	La forma de la correlació és la proposada per Nozaki et~al.~\cite{nozaki}.
+	A causa de l'elevada temperatura de la barra, es forma una capa de vapor entre la superfície i l'aigua (ebullició en pel·lícula o \emph{efecte Leidenfrost}): les gotes no mullen la superfície i la calor ha de travessar la capa de vapor, cosa que redueix molt la transferència. Per calcular el coeficient de transferència de calor convectiu $h_{\mathrm{esprai}}$ s'empra la correlació empírica de Nozaki:
+	\begin{equation}\label{eq:nozaki}
+		h_{\mathrm{esprai}}(z)=A\,\big(W(z)\big)^n\,\big(1-B\,\Taig\big).
+	\end{equation}
+	
+	\paragraph{Justificació de paràmetres constants.} $A$ ($0{,}39\le A\le1{,}57$ en kW/(m$^2$K), és a dir, 390--1570\,W/(m$^2$K)) i $n$ ($0{,}55\le n\le0{,}66$) es tracten com a constants empíriques perquè depenen exclusivament de la geometria de la boquilla de l'injector i del patró d'impacte del fluid. $B\approx0{,}0075\,^\circ\mathrm{C}^{-1}$ és una constant de correcció que ajusta la viscositat i la tensió superficial de l'aigua en funció de la seva temperatura d'entrada.
+	
+	\begin{nota}[Origen empíric, unitats i calibratge]
+		La correlació de Nozaki és \emph{empírica}: no es dedueix de principis elementals perquè l'ebullició en pel·lícula sota un esprai depèn de la dinàmica de les gotes, del gruix de la capa de vapor i de l'estat de la superfície, de manera que només es pot ajustar experimentalment. S'expressa amb $W$ en L/(m$^2\cdot$s) i $\Taig$ en $^\circ$C. Com que $\rho_{\mathrm{aigua}}\approx1\,\mathrm{kg/L}$, el valor numèric de $W$ en kg/(m$^2\cdot$s) (la definició de la notació) coincideix amb el de L/(m$^2\cdot$s); les unitats d'$A$ són W\,m$^{-2}$K$^{-1}$\,(L\,m$^{-2}$s$^{-1}$)$^{-n}$. Es va ajustar per a acer: per al coure és un \emph{punt de partida} i cal calibrar $A$ i $n$ amb dades de planta. $W(z)$ val zero als trams sense esprai, on $h_{\mathrm{esprai}}=0$.
+	\end{nota}
+	
+	El flux convectiu és
+	\begin{equation}
+		\dot q_{\mathrm{esprai}}(z)=A\,\big(W(z)\big)^n\,(1-B\,\Taig)\,\big[T(R(z),z)-\Taig\big].
+	\end{equation}
+	
+	\subsection{Radiació cap a l'ambient}
+	Considerant la nau com una cavitat de dimensions molt superiors a les de la barra ($A_1/A_{\mathrm{nau}}\approx0$), el terme de resistència de la superfície 2 desapareix del denominador de Christiansen ($\dfrac{1-\varepsilon_2}{\varepsilon_2}\dfrac{A_1}{A_2}\to0$) i resta només $1/\varepsilon_{cu}$:
+	\begin{equation}
+		\dot q_{\mathrm{rad}}(z)=\varepsilon_{cu}\,\sigma\Big[(\Tcu^K)^4-(\Tamb^K)^4\Big].
+	\end{equation}
+	
+	\subsection{Convecció natural}
+	Als trams entre esprais i en general, hi ha una petita convecció natural amb l'aire de la nau:
+	\begin{equation}
+		\dot q_{\mathrm{nat}}(z)=h_{\mathrm{nat}}\,(\Tcu-\Tamb),
+	\end{equation}
+	amb $h_{\mathrm{nat}}\sim5$--$15\,\mathrm{W/(m^2K)}$. Quan $W=0$ (zones d'aire lliure), aquesta és, juntament amb la radiació, l'únic mecanisme de refredament.
+	
+	\subsection{Condició de contorn global a la Zona 2}
+	Igualant la conducció interna a la suma dels fluxos externs a $r=R(z)$:
+	\begin{equation}\label{eq:bc2}
+		\boxed{\begin{aligned}
+				-k(T)\left.\pd Tr\right|_{r=R(z)}&=\qext(z)=A\,\big(W(z)\big)^n(1-B\,\Taig)\big[\Tcu-\Taig\big]\\
+				&\quad+\varepsilon_{cu}\sigma\Big[(\Tcu^K)^4-(\Tamb^K)^4\Big]+h_{\mathrm{nat}}(\Tcu-\Tamb)
+		\end{aligned}}\qquad\Lmot<z\le\Ltot .
+	\end{equation}
+	
+	\begin{nota}[Forma de $W(z)$]
+		$W(z)$ és una funció definida per l'operador segons la disposició de les boquilles: constant a trams ($W_k$ a l'interval $[z_k,z_k+\ell_k]$) i zero fora. Per no introduir discontinuïtats brusques al contorn es recomana suavitzar les transicions amb una rampa curta (de l'ordre de la mida de l'impacte).
+	\end{nota}
+	
+	%=====================================================================
+	\section{Deducció de l'equació general de balanç d'energia}\label{sec:energia}
+	%=====================================================================
+	\begin{finalitat}
+		Aquesta és l'equació central del model: expressa que, en règim permanent, l'energia que arriba a un element de la barra per conducció i per transport (advecció) s'ha de compensar. Es deriva pas a pas perquè cada terme ens diu quina física estem incloent, i perquè només entenent-los podem decidir (secció~\ref{sec:pe}) quins es poden negligir.
+	\end{finalitat}
+	
+	Analitzem un element de volum diferencial de control cilíndric $\rd V=2\pi r\,\rd r\,\rd z$ en règim permanent (hipòtesi~\ref{hip:perm}). La llei bàsica és la \emph{llei de Fourier}: el flux de calor és proporcional al gradient de temperatura i en sentit contrari, $\vec q=-k\nabla T$.
+	
+	\subsection{Balanç conductiu radial ($\dot q_r$)}
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item La potència entra per conducció a $r$:
+		\begin{equation}
+			Q_r(r)=-k(T)\,\pd Tr\,(2\pi r\,\rd z).
+		\end{equation}
+		\item La potència que surt a $r+\rd r$, expressada en sèrie de Taylor (primer ordre):
+		\begin{equation}
+			Q_r(r+\rd r)=Q_r(r)+\pd{Q_r}{r}\,\rd r.
+		\end{equation}
+		\item El flux net entrat per unitat de volum és
+		\begin{equation}
+			\dot q_r=\frac{Q_r(r)-Q_r(r+\rd r)}{\rd V}=\frac{-\pd{Q_r}{r}\,\rd r}{2\pi r\,\rd r\,\rd z}=\frac{-\pd{}{r}\!\left(-k(T)\,2\pi r\,\rd z\,\pd Tr\right)\rd r}{2\pi r\,\rd r\,\rd z}.
+		\end{equation}
+		\item Simplificant els termes comuns ($2\pi$, $\rd z$, $\rd r$):
+		\begin{equation}
+			\dot q_r=\frac1r\,\pd{}{r}\!\left(k(T)\,r\,\pd Tr\right).
+		\end{equation}
+	\end{enumerate}
+	
+	\subsection{Balanç conductiu axial ($\dot q_z$)}
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item La potència entrant a $z$ és $Q_z(z)=-k(T)\,\pd Tz\,(2\pi r\,\rd r)$.
+		\item Executant el mateix desenvolupament incremental en $z$:
+		\begin{equation}
+			\dot q_z=\frac{-\pd{Q_z}{z}\,\rd z}{2\pi r\,\rd r\,\rd z}=\frac{-\pd{}{z}\!\left(-k(T)\,2\pi r\,\rd r\,\pd Tz\right)\rd z}{2\pi r\,\rd r\,\rd z}.
+		\end{equation}
+		\item Simplificant:
+		\begin{equation}
+			\dot q_z=\pd{}{z}\!\left(k(T)\,\pd Tz\right).
+		\end{equation}
+	\end{enumerate}
+	
+	\subsection{Terme d'advecció màssica ($\dot q_{\mathrm{adv}}$)}
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item El flux de massa que entra per la cara $z$ és $\dot m=\rho\,(2\pi r\,\rd r)\,v_z$.
+		\item La potència entàlpica transportada és $\dot E_{\mathrm{adv}}(z)=\dot m\,h(T(z))$, on $h$ és l'entalpia específica ($\rd h=C_p\,\rd T$ en fase pura).
+		\item El canvi net d'energia per advecció per unitat de volum ve donat per la derivada en la direcció oposada al flux (el que entra menys el que surt):
+		\begin{equation}\label{eq:adv}
+			\dot q_{\mathrm{adv}}=-\frac1{\rd V}\pd{\dot E_{\mathrm{adv}}}{z}\,\rd z=-\frac{\pd{}{z}\big(\rho\,v_z\,2\pi r\,\rd r\;h\big)\rd z}{2\pi r\,\rd r\,\rd z}=-\rho\,v_z\,\pd hz=-\rho\,C_p\,v_z\,\pd Tz\quad(\text{fase pura}).
+		\end{equation}
+	\end{enumerate}
+	
+	\begin{nota}
+		El pas de $\partial_z(\rho v_z h)$ a $\rho v_z\,\partial_zh$ requereix $\partial_z(\rho v_z)=0$ (continuïtat local). Com s'ha explicat a la nota~\ref{nota:lim}, això només es compleix aproximadament perquè $\rho$ varia un $\sim5\,\%$. Per això l'equació és un model de massa quasi-1D, vàlid amb l'incertesa indicada.
+	\end{nota}
+	
+	\subsection{Equació diferencial general}
+	Sumant totes les aportacions en règim permanent ($\dot q_r+\dot q_z+\dot q_{\mathrm{adv}}=0$):
+	\begin{equation}\label{eq:general}
+		\boxed{\;\rho\,C_p\,v_z\,\pd Tz=\frac1r\pd{}{r}\!\left(k(T)\,r\,\pd Tr\right)+\pd{}{z}\!\left(k(T)\,\pd Tz\right)\;}
+	\end{equation}
+	Interpretació: \emph{calor transportada pel moviment $=$ calor conduïda radialment $+$ calor conduïda axialment}.
+	
+	\subsection{Quan es pot negligir la conducció axial: nombre de Péclet}\label{sec:pe}
+	\begin{finalitat}
+		Mantenir el terme axial té un cost conceptual i numèric molt gran: converteix l'equació en \emph{el·líptica} (cal una condició al final de la barra, i no es pot calcular avançant en $z$). Si el terme és negligible, l'equació esdevé \emph{parabòlica} i es resol \emph{marxant en $z$}, més ràpid i robust. Cal, doncs, \emph{demostrar} que es pot negligir.
+	\end{finalitat}
+	
+	Comparem ordres de magnitud amb escales típiques: $r\sim R_0$, $z\sim L$ i $T\sim\Delta T$.
+	\begin{align*}
+		\text{advecció}&\sim\rho C_p v_z\frac{\Delta T}{L}, &
+		\text{conducció radial}&\sim k\frac{\Delta T}{R_0^2}, &
+		\text{conducció axial}&\sim k\frac{\Delta T}{L^2}.
+	\end{align*}
+	D'aquí surten dues raons adimensionals:
+	\begin{equation}
+		\frac{\text{cond.\ axial}}{\text{advecció}}\sim\frac{\alpha}{v_zL}=\mathrm{Pe}_L^{-1},\qquad
+		\frac{\text{cond.\ axial}}{\text{cond.\ radial}}\sim\left(\frac{R_0}{L}\right)^2,\qquad\mathrm{Pe}_L=\frac{v_zL}{\alpha}.
+	\end{equation}
+	Per al coure, $\alpha=k/(\rho C_p)\sim10^{-4}\,\mathrm{m^2/s}$; amb $v_z\sim10^{-1}\,\mathrm{m/s}$ i $L\sim$ metres, $\mathrm{Pe}_L\sim10^3$--$10^4\gg1$ i $(R_0/L)^2\ll1$. Aquests valors són orientatius i s'han de recalcular amb els paràmetres reals d'una instal·lació industrial (l'annex~\ref{ann:odm} en dóna un exemple). En aquest règim, la conducció axial és un terme petit de correcció i es pot descartar (la secció~\ref{sec:axial} ho comprova numèricament). Queda:
+	\begin{equation}\label{eq:reduida}
+		\rho\,v_z\,\pd hz=\frac1r\pd{}{r}\!\left(k(T)\,r\,\pd Tr\right).
+	\end{equation}
+	
+	\begin{nota}[Conseqüència matemàtica]
+		L'equació~\eqref{eq:reduida} és formalment idèntica a l'equació de la calor transitòria d'un cilindre 1D amb el «temps» $t=z/v_z$. Això té dues conseqüències: (i) es resol avançant en $z$ només amb la condició d'entrada, i (ii) es pot verificar amb solucions analítiques del problema transitori (secció~\ref{sec:vv}).
+	\end{nota}
+	
+	%=====================================================================
+	\section{Formulació del canvi de fase: zona pastosa}\label{sec:fase}
+	%=====================================================================
+	\begin{finalitat}
+		El coure comercial no solidifica a una sola temperatura. Entre $T_l$ i $T_s$ hi coexisteixen sòlid i líquid. Cal (i) dir quanta part de cada fase hi ha a cada temperatura, (ii) calcular les propietats de la mescla, i (iii) donar compte de la calor latent, que és un terme enorme (comparable a $\sim400\,$K de refredament sensible) i que governa la velocitat de solidificació.
+	\end{finalitat}
+	
+	A causa de la presència d'impureses o de composicions d'aliatge en el coure comercial, la solidificació no es produeix a una única temperatura discreta, sinó al llarg d'un interval $[T_s,T_l]$. Durant aquest procés, la barra es divideix en tres dominis físics:
+	\begin{itemize}[leftmargin=1.5em]
+		\item \textbf{Zona líquida} ($\Omega_l$): on $T(r,z)>T_l$.
+		\item \textbf{Zona pastosa} ($\Omega_m$): on $T_s\le T(r,z)\le T_l$.
+		\item \textbf{Zona sòlida} ($\Omega_s$): on $T(r,z)<T_s$.
+	\end{itemize}
+	
+	\subsection{Definició rigorosa de la fracció líquida}
+	Es defineix la fracció volumètrica de líquid local $f_l\in[0,1]$ mitjançant una aproximació lineal basada en un diagrama de fases ideal:
+	\begin{equation}\label{eq:fl}
+		f_l(T)=
+		\begin{cases}
+			1, & T>T_l,\\[2pt]
+			\dfrac{T-T_s}{T_l-T_s}, & T_s\le T\le T_l,\\[8pt]
+			0, & T<T_s.
+		\end{cases}
+	\end{equation}
+	D'aquí es deriva que la fracció de sòlid és $f_s(T)=1-f_l(T)=\dfrac{T_l-T}{T_l-T_s}$.
+	
+	\begin{nota}[Fracció màssica de líquid]
+		La calor latent $L_f$ està en J/kg i, per tant, es multiplica per la fracció \emph{màssica} de líquid, no per la volumètrica. Les dues fraccions estan relacionades per les densitats:
+		\begin{equation}\label{eq:gl}
+			g_l(T)=\frac{\rho_lf_l}{\rho_m},\qquad\rho_m=f_l\rho_l+(1-f_l)\rho_s,
+		\end{equation}
+		i només coincideixen si $\rho_l=\rho_s$. Com que $\rho_s/\rho_l-1\sim5\,\%$, la diferència és petita ($\lesssim5\,\%$ en el terme de calor latent), però conceptualment necessària. La derivada que usarem més endavant és
+		\begin{equation}\label{eq:dgl}
+			\frac{\rd g_l}{\rd T}=\frac{\rd g_l}{\rd f_l}\frac{\rd f_l}{\rd T}=\frac{\rho_l\rho_s}{\rho_m^2}\cdot\frac1{T_l-T_s},
+		\end{equation}
+		ja que $g_l=\dfrac{\rho_lf_l}{\rho_s+(\rho_l-\rho_s)f_l}$ i $\dfrac{\rd g_l}{\rd f_l}=\dfrac{\rho_l\big[\rho_m-f_l(\rho_l-\rho_s)\big]}{\rho_m^2}=\dfrac{\rho_l\rho_s}{\rho_m^2}$.
+	\end{nota}
+	
+	\subsection{Deducció de les propietats mitjanes a la zona pastosa}
+	A la zona pastosa hi ha simultàniament parts en estat líquid i en estat sòlid; en conseqüència, les seves propietats són una combinació de les dues.
+	
+	\paragraph{1. Densitat efectiva ($\rho_m$).} La massa total $\rd M$ d'un element de volum $\rd V$ és la suma de la massa líquida i la sòlida:
+	\begin{equation}
+		\rd M=\rd M_l+\rd M_s=\rho_l\,(f_l\,\rd V)+\rho_s\,\big((1-f_l)\,\rd V\big).
+	\end{equation}
+	Dividint per $\rd V$:
+	\begin{equation}
+		\rho_m(T)=f_l(T)\,\rho_l+\big(1-f_l(T)\big)\,\rho_s .
+	\end{equation}
+	Aquesta expressió coincideix amb la interpolació lineal de~\eqref{eq:rho}, perquè $f_l$ és lineal en $T$.
+	
+	\paragraph{2. Conductivitat tèrmica efectiva ($k_m$).} Per entendre com la calor passa a través de la zona pastosa (on tenim una mescla de coure líquid i coure sòlid), podem fer una analogia molt senzilla. Imaginem que la calor té dos «camins» diferents per travessar un mateix tros de metall: un camí és la part líquida i l'altre camí és la part sòlida. Com que aquestes dues parts estan barrejades en el mateix espai, la calor circula per tots dos camins alhora.
+	
+	\emph{Deducció intuïtiva pas a pas:}
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{(\alph*)}]
+		\item Si tot el metall fos 100\,\% líquid ($f_l=1$), la capacitat de conduir la calor seria simplement la del líquid: $k_l$.
+		\item Si tot el metall fos 100\,\% sòlid ($f_l=0$), seria la del sòlid: $k_s$.
+		\item Com que tenim una barreja, la facilitat global per transportar la calor ($k_m$) serà una mitjana ponderada segons la quantitat que tenim de cada fase: la part líquida aporta una fracció $f_l\,k_l$ i la part sòlida aporta la fracció restant $(1-f_l)\,k_s$. Sumant l'aportació de cada camí:
+		\begin{equation}
+			k_m(T)=f_l(T)\,k_l+\big(1-f_l(T)\big)\,k_s .
+		\end{equation}
+	\end{enumerate}
+	\emph{Precisió: dues cotes.} Considerem un bloc de longitud $L$ amb fraccions de volum $f_l$ i $f_s$ i una diferència de temperatura $\Delta T$ aplicada al llarg de $L$.
+	\begin{itemize}[leftmargin=1.5em]
+		\item \emph{Fases en paral·lel} (capes paral·leles al flux): totes dues veuen el mateix $\Delta T$ i els fluxos se sumen ponderats per l'àrea: $q=(f_lk_l+f_sk_s)\,\Delta T/L$, d'on $k_{\mathrm{par}}=f_lk_l+f_sk_s$. És el model utilitzat.
+		\item \emph{Fases en sèrie} (capes perpendiculars al flux): el flux $q$ és el mateix i les caigudes de temperatura se sumen, $\Delta T=q\,(f_lL/k_l+f_sL/k_s)$, d'on $1/k_{\mathrm{ser}}=f_l/k_l+f_s/k_s$.
+	\end{itemize}
+	Qualsevol disposició real (estructura dendrítica) queda entre les dues: $k_{\mathrm{ser}}\le k_m\le k_{\mathrm{par}}$. Com que $k_s/k_l\approx2$, la diferència és moderada; el model en paral·lel és prou raonable i és \emph{continu} a $T_s$ i a $T_l$ ($k_m(T_l)=k_l$, $k_m(T_s)=k_s$), cosa necessària per garantir la continuïtat del flux a les interfases.
+	
+	\paragraph{3. Capacitat calorífica efectiva ($C_{p,m}$).}
+	La capacitat calorífica de la mescla, ponderada per massa, és
+	\begin{equation}
+		C_{p,m}(T)=\frac{\rho_l\,f_l\,C_{p,l}+\rho_s\,(1-f_l)\,C_{p,s}}{\rho_m}.
+	\end{equation}
+	S'usa ponderació per massa (no per volum) perquè la capacitat calorífica específica és per unitat de massa: cada fase aporta en proporció a la seva massa $\rho_if_i\,\rd V$.
+	
+	\subsection{Terme de calor latent $S_L(r,z)$}\label{sec:latent}
+	\begin{finalitat}
+		La calor latent s'allibera quan el líquid esdevé sòlid. Hem de decidir com l'incloem a l'equació de l'energia. La via més transparent és incloure-la a l'entalpia específica i derivar-la respecte a $z$, i veure què en surt.
+	\end{finalitat}
+	
+	L'entalpia total específica $h(T)$ d'un element de coure a la zona pastosa inclou tant la calor sensible com la calor latent de fusió $L_f$, amb referència $h(T_s)=0$:
+	\begin{equation}\label{eq:h_pastos}
+		h(T)=\int_{T_s}^{T}C_{p,m}(T')\,\rd T'+g_l(T)\,L_f .
+	\end{equation}
+	Analitzem el flux advectiu d'entalpia en la direcció axial $z$. Aplicant la regla de la cadena per diferenciar l'entalpia respecte a $z$:
+	\begin{equation}
+		\pd hz=\pd{}{z}\!\left(\int_{T_s}^{T}C_{p,m}\,\rd T'\right)+\pd{}{z}\big(g_l(T)\,L_f\big).
+	\end{equation}
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item Per al primer terme (calor sensible):
+		\begin{equation}
+			\pd{}{z}\!\left(\int_{T_s}^{T}C_{p,m}\,\rd T'\right)=C_{p,m}(T)\,\pd Tz .
+		\end{equation}
+		\item Per al segon terme (calor latent):
+		\begin{equation}
+			\pd{}{z}\big(g_l(T)\,L_f\big)=L_f\,\pd{g_l}{z}=L_f\left(\frac{\rd g_l}{\rd T}\right)\pd Tz .
+		\end{equation}
+		\item Substituint la derivada de $g_l$ respecte a la temperatura, eq.~\eqref{eq:dgl}:
+		\begin{equation}
+			\pd hz=C_{p,m}\,\pd Tz+\frac{L_f\,\rho_l\rho_s}{\rho_m^2\,(T_l-T_s)}\,\pd Tz .
+		\end{equation}
+		\item Multiplicant pel flux màssic per unitat de volum $\rho_mv_z$, el terme advectiu global de l'equació d'energia és
+		\begin{equation}
+			\dot q_{\mathrm{adv}}=-\rho_mv_z\pd hz=-\rho_mC_{p,m}v_z\pd Tz\;\underbrace{-\;\frac{\rho_l\rho_sL_fv_z}{\rho_m\,(T_l-T_s)}\pd Tz}_{S_L(r,z)}.
+		\end{equation}
+	\end{enumerate}
+	Això permet identificar el terme font volumètric d'alliberament de calor latent $S_L(r,z)$ [W/m$^3$]:
+	\begin{equation}\label{eq:SL}
+		S_L(r,z)=-\rho_m\,L_f\,v_z\,\frac{\rd g_l}{\rd T}\,\pd Tz=-\frac{\rho_l\rho_s\,L_f\,v_z}{\rho_m\,(T_l-T_s)}\,\pd Tz .
+	\end{equation}
+	\emph{Signe:} com que la barra es refreda en avançar ($\partial_zT<0$), $S_L>0$: és una font de calor, com ha de ser (la solidificació allibera energia).
+	
+	\begin{nota}[Signe i factor de $S_L$]
+		$S_L>0$ perquè $\partial_zT<0$: en avançar, la barra es refreda i el líquid es converteix en sòlid, i la solidificació allibera energia. El factor $\rho_l\rho_s/\rho_m^2$ ($\approx1\pm4\,\%$) prové d'usar la fracció màssica $g_l$; si $\rho_l=\rho_s$, aleshores $g_l=f_l$, el factor val 1 i $S_L=-\rho L_fv_z\,\partial_zT/(T_l-T_s)$.
+	\end{nota}
+	
+	\subsection{Mètode de la capacitat calorífica equivalent ($\Cst$)}
+	Reagrupant el terme font $S_L$ dins del membre esquerre de l'equació diferencial (terme advectiu):
+	\begin{equation}
+		\rho_mC_{p,m}v_z\pd Tz+\frac{\rho_l\rho_sL_fv_z}{\rho_m(T_l-T_s)}\pd Tz=\rho_m\left(C_{p,m}+\frac{L_f\,\rho_l\rho_s}{\rho_m^2\,(T_l-T_s)}\right)v_z\pd Tz .
+	\end{equation}
+	Es defineix la \textbf{capacitat calorífica equivalent} $\Cst(T)=\rd h/\rd T$ com
+	\begin{equation}\label{eq:Cstar}
+		\Cst(T)=
+		\begin{cases}
+			C_{p,l}, & T>T_l,\\[2pt]
+			C_{p,m}(T)+\dfrac{L_f\,\rho_l\rho_s}{\rho_m^2\,(T_l-T_s)}, & T_s\le T\le T_l,\\[10pt]
+			C_{p,s}, & T<T_s .
+		\end{cases}
+	\end{equation}
+	La idea física és que, a la zona pastosa, la barra «sembla» tenir una capacitat calorífica molt gran (perquè el refredament no baixa la temperatura, sinó que converteix líquid en sòlid), i aquesta capacitat és la suma de la calor sensible i de la latent repartida en l'interval $T_l-T_s$. L'entalpia sencera, definida a tot el domini, és
+	\begin{equation}\label{eq:h}
+		h(T)=
+		\begin{cases}
+			C_{p,s}\,(T-T_s), & T<T_s,\\[2pt]
+			\displaystyle\int_{T_s}^{T}C_{p,m}(T')\rd T'+g_l(T)L_f, & T_s\le T\le T_l,\\[8pt]
+			h(T_l)+C_{p,l}\,(T-T_l), & T>T_l,
+		\end{cases}
+	\end{equation}
+	amb $h(T_l)=\int_{T_s}^{T_l}C_{p,m}\rd T'+L_f$.
+	
+	\begin{nota}[Limitació del mètode $\Cst$ i com se supera]
+		Si $T_l-T_s$ és molt petit (coure pur), $\Cst$ és un pic molt estret i molt alt. Un esquema que avalua $\Cst$ amb la temperatura del pas anterior pot «saltar» l'interval en un sol pas i perdre la calor latent. Per això, a la fase numèrica es resol la forma \emph{entàlpica}~\eqref{eq:h} directament (la calor latent es compta exactament, per diferència d'entalpies) i $\Cst$ només apareix com a derivada al jacobià de Newton (secció~\ref{sec:newton}).
+	\end{nota}
+	
+	\subsection{Plantejament de les EDP per fases}
+	Per calcular com es distribueix la temperatura $T(r,z)$ al llarg de tota la barra en règim permanent, dividim el metall en les seves tres regions físiques. Cada regió té la seva pròpia equació diferencial, però totes tenen la mateixa estructura bàsica de balanç d'energia: \emph{calor transportada pel moviment $=$ calor conduïda radialment $+$ calor conduïda axialment}. Es presenten amb el terme axial (forma completa); \textbf{el terme marcat amb $\ast$ es descarta a la forma reduïda} (secció~\ref{sec:pe}).
+	
+	\paragraph{Pas 1: zona líquida ($\Omega_l$, on $T>T_l$).}
+	A la part superior, el coure està completament fos. No hi ha cap canvi de fase ni alliberament de calor latent; només es refreda el líquid des de la temperatura d'abocament. Com que les propietats del líquid ($\rho_l,C_{p,l},k_l$) es consideren constants, l'equació és lineal i directa:
+	\begin{equation}
+		\underbrace{\rho_lC_{p,l}\,v_z\pd Tz}_{\text{transport per moviment (advecció)}}=\underbrace{\frac{k_l}r\pd{}{r}\!\left(r\pd Tr\right)}_{\text{conducció radial (cap a fora)}}+\underbrace{k_l\,\dfrac{\partial^{2}T}{\partial z^{2}}}_{\ast\ \text{conducció axial}}
+	\end{equation}
+	
+	\paragraph{Pas 2: zona pastosa ($\Omega_m$, on $T_s\le T\le T_l$).}
+	Aquesta és la regió on el metall es va solidificant i on s'allibera la calor latent. Com que les propietats canvien segons el percentatge de sòlid i líquid, la conductivitat $k_m(T)$ va \emph{dins} de les derivades. Es pot escriure de dues maneres equivalents:
+	
+	\emph{Opció A (vista física): mitjançant el terme font de calor latent.}
+	\begin{equation}
+		\rho_m(T)\,C_{p,m}(T)\,v_z\pd Tz=\frac1r\pd{}{r}\!\left(k_m(T)\,r\pd Tr\right)+\underbrace{\pd{}{z}\!\left(k_m(T)\pd Tz\right)}_{\ast}+\underbrace{S_L(r,z)}_{\text{calor latent alliberada}}
+	\end{equation}
+	amb $S_L$ de~\eqref{eq:SL}.
+	
+	\emph{Opció B (vista numèrica): mitjançant la capacitat calorífica equivalent.} Per simplificar els càlculs per ordinador, «amaguem» la calor latent sumant-la directament a la capacitat calorífica ($\Cst$). Així l'equació manté exactament la mateixa forma que a les zones pures:
+	\begin{equation}
+		\rho_m(T)\,\Cst(T)\,v_z\pd Tz=\frac1r\pd{}{r}\!\left(k_m(T)\,r\pd Tr\right)+\underbrace{\pd{}{z}\!\left(k_m(T)\pd Tz\right)}_{\ast}.
+	\end{equation}
+	
+	\paragraph{Pas 3: zona sòlida ($\Omega_s$, on $T<T_s$).}
+	Un cop la barra s'ha solidificat del tot, la calor latent ja s'ha alliberat completament. L'equació torna a ser senzilla, utilitzant les propietats constants del coure sòlid ($\rho_s,C_{p,s},k_s$):
+	\begin{equation}
+		\rho_sC_{p,s}\,v_z\pd Tz=\frac{k_s}r\pd{}{r}\!\left(r\pd Tr\right)+\underbrace{k_s\dfrac{\partial^{2}T}{\partial z^{2}}}_{\ast}.
+	\end{equation}
+	
+	\paragraph{Pas 4: unió de les zones (condicions de continuïtat a les interfases).}
+	Perquè el model sigui físicament coherent, les tres zones s'han d'enganxar perfectament a les fronteres on $T=T_l$ i $T=T_s$. Aquestes fronteres es fan servir per garantir dues coses molt intuïtives:
+	\begin{enumerate}[leftmargin=1.8em]
+		\item \textbf{Continuïtat de temperatura:} la temperatura no fa salts bruscos en passar d'una zona a l'altra:
+		\begin{equation}
+			T_{\text{fase 1}}=T_{\text{fase 2}} .
+		\end{equation}
+		\item \textbf{Continuïtat del flux de calor:} tota la calor que surt d'una zona entra immediatament a la següent (no desapareix energia a la frontera):
+		\begin{equation}
+			k_{\text{fase 1}}\left.\pd Tn\right|_{\text{frontera}}=k_{\text{fase 2}}\left.\pd Tn\right|_{\text{frontera}},
+		\end{equation}
+		on $n$ és la direcció perpendicular a la frontera entre fases.
+	\end{enumerate}
+	
+	\begin{nota}[Què passa amb aquestes condicions a la pràctica]
+		Amb la formulació entàlpica única~\eqref{eq:unica} (secció següent), $T$ és la mateixa variable a tot el domini i $k(T)$ és contínua (per construcció de $k_m$), de manera que \emph{aquestes dues condicions es compleixen automàticament} i no cal imposar-les. Només cal imposar-les explícitament si es treballa amb zones resoltes per separat. Si $T_l=T_s$ (interfase afilada), la condició de flux es converteix en la condició de Stefan $k_s\partial_nT|_s-k_l\partial_nT|_l=\rho L_fv_n$, i la seva integració es fa implícitament amb el mètode de l'entalpia.
+	\end{nota}
+	
+	%=====================================================================
+	\section{Resum del model continu}\label{sec:resum}
+	%=====================================================================
+	\begin{finalitat}
+		Després de totes les deduccions, convé tenir en una sola pàgina \emph{què s'ha de resoldre exactament}: les equacions, els contorns i els tancaments. Aquesta secció és el punt de referència per a la implementació.
+	\end{finalitat}
+	
+	\begin{resultat}
+		\textbf{Incògnita:} $T(r,z)$ en $0\le r\le R(z)$, $0\le z\le\Ltot$. \textbf{Equació d'energia unificada} (formes completa i reduïda):
+		\begin{align}
+			\rho(T)\,v_z\,\pd{h(T)}{z}&=\frac1r\pd{}{r}\!\left(k(T)\,r\pd Tr\right)+\underbrace{\pd{}{z}\!\left(k(T)\pd Tz\right)}_{\ast\text{ (si es conserva)}},\label{eq:unica}\\
+			\text{o equivalentment}\quad\rho(T)\,\Cst(T)\,v_z\,\pd Tz&=\frac1r\pd{}{r}\!\left(k(T)\,r\pd Tr\right)+\ast .\nonumber
+		\end{align}
+		amb $\rho(T)$ de~\eqref{eq:rho}, $h(T)$ de~\eqref{eq:h}, $\Cst$ de~\eqref{eq:Cstar}, $k(T)=k_l,\,k_m(T),\,k_s$ segons la fase. \textbf{Geometria:} $R(z)=R_0\sqrt{\rho_l/\bar\rho(z)}$ amb $\bar\rho$ de~\eqref{eq:rhobar_eta}. \textbf{Contorns:} vegeu la taula~\ref{tab:bc}.
+	\end{resultat}
+	
+	\begin{table}[H]
+		\centering\small
+		\begin{tabular}{@{}p{3.2cm}p{5.2cm}p{5.4cm}@{}}
+			\toprule
+			\textbf{Frontera} & \textbf{Condició} & \textbf{Comentari}\\
+			\midrule
+			Entrada, $z=0$ & $T(r,0)=T_0$, $R(0)=R_0$ & coure líquid superescalfat\\
+			Eix, $r=0$ & $\partial_rT=0$ & simetria axial\\
+			Superfície, Zona~1 & $-k\,\partial_rT=\qext$ de~\eqref{eq:bc1} & air gap (conducció+radiació)\\
+			Superfície, Zona~2 & $-k\,\partial_rT=\qext$ de~\eqref{eq:bc2} & esprais + radiació + convecció natural\\
+			Sortida, $z=\Ltot$ & cap (forma reduïda); $\partial_zT=0$ (forma completa) & el·líptic només si es conserva el terme axial\\
+			\bottomrule
+		\end{tabular}
+		\caption{Condicions de contorn del model.}\label{tab:bc}
+	\end{table}
+	
+	%=====================================================================
+	\section{Coordenada radial adimensional (malla que segueix la barra)}\label{sec:eta}
+	%=====================================================================
+	\begin{finalitat}
+		El domini de càlcul $0\le r\le R(z)$ canvia de mida a cada $z$. Si es defineix la malla amb un nombre fix de punts, el pas $\Delta r$ canvia entre seccions i cal interpolar $T$ entre malles (cosa que introdueix errors i trenca el balanç d'energia). La solució estàndard és un canvi de variable que fixa el domini a $[0,1]$.
+	\end{finalitat}
+	
+	Es defineix $\eta=r/R(z)\in[0,1]$ i $\Theta(\eta,z)=T(R(z)\,\eta,\,z)$. Per la regla de la cadena:
+	\begin{align}
+		\pd Tr&=\frac1R\pd\Theta\eta,\qquad
+		\left.\pd Tz\right|_r=\pd\Theta z+\pd\Theta\eta\,\pd\eta z=\pd\Theta z-\eta\,\frac{R^{\prime}(z)}{R}\,\pd\Theta\eta,\\
+		\frac1r\pd{}{r}\!\left(k\,r\,\pd Tr\right)&=\frac1{R\eta}\cdot\frac1R\,\pd{}{\eta}\!\left(k\,R\eta\,\frac1R\pd\Theta\eta\right)=\frac1{R^2\,\eta}\pd{}{\eta}\!\left(k\,\eta\,\pd\Theta\eta\right).
+	\end{align}
+	Definint $a(\eta,z)=-\eta\,R^{\prime}/R$ (que és $\ge0$ perquè $R^{\prime}\le0$), l'equació~\eqref{eq:reduida} esdevé
+	\begin{equation}\label{eq:eta}
+		\boxed{\;\rho\,v_z\left[\pd hz+a\,\pd h\eta\right]=\frac1{R^2\,\eta}\pd{}{\eta}\!\left(k\,\eta\,\pd T\eta\right)\;}
+	\end{equation}
+	amb $T(\eta,0)=T_0$, $\partial_\eta T|_{\eta=0}=0$ i, a la superfície, $-\dfrac kR\,\partial_\eta T\big|_{\eta=1}=\qext$.
+	
+	\begin{finalitat}
+		El terme $a\,\partial_\eta h$ compensa el moviment relatiu entre la malla i el material. Té una interpretació física: a mesura que la barra es contreu, un punt de material a $r$ fix queda a un $\eta=r/R$ cada vegada \emph{més gran}; el terme descriu aquest «arrossegament» del material en coordenades que s'adapten a la barra. Gràcies a ell, el node $\eta=1$ sempre és exactament la superfície real, i el pas $\Delta\eta=1/N_r$ és \emph{constant}.
+	\end{finalitat}
+	
+	%=====================================================================
+	\part{Mètode numèric}
+	%=====================================================================
+	\section{Discretització per diferències finites explícites}\label{sec:base}
+	%=====================================================================
+	\begin{finalitat}
+		Es presenta primer la discretització per diferències finites més directa de l'equació completa (marxant en $z$), perquè és el punt de partida natural i perquè fa visible \emph{per què} cal un esquema més robust (secció~\ref{sec:analisi}).
+	\end{finalitat}
+	
+	\subsection{Malla i mètode de diferències finites}
+	Partim de l'equació de conservació de l'energia en coordenades cilíndriques per a un domini 2D axisimètric en règim permanent:
+	\begin{equation}\label{eq:base_pde}
+		\rho_m\Cst\,v_z\,\pd Tz=k_m\left(\frac1r\pd{}{r}\!\left(r\pd Tr\right)+\dfrac{\partial^{2}T}{\partial z^{2}}\right).
+	\end{equation}
+	Es defineix una malla discretitzada rectangular sobre el domini:
+	\begin{itemize}[leftmargin=1.5em]
+		\item \textbf{Eix radial:} $r_i=i\,\Delta r_j$, amb $i\in\{0,1,\dots,N_r\}$ i pas radial local $\Delta r_j=R(z_j)/N_r$.
+		\item \textbf{Eix axial:} $z_j=j\,\Delta z$, amb $j\in\{0,1,\dots,N_z\}$ i pas axial constant $\Delta z=\Ltot/N_z$.
+	\end{itemize}
+	Les derivades axials es discretitzen mitjançant esquemes de diferències finites:
+	\begin{equation}\label{eq:base_z}
+		\pd Tz\approx\frac{T_{i,j+1}-T_{i,j}}{\Delta z},\qquad
+		\dfrac{\partial^{2}T}{\partial z^{2}}\approx\frac{T_{i,j+1}-2T_{i,j}+T_{i,j-1}}{\Delta z^2}.
+	\end{equation}
+	El terme de conducció radial es desenvolupa i es discretitza mitjançant diferències centrals:
+	\begin{equation}\label{eq:base_r}
+		\frac1r\pd{}{r}\!\left(r\pd Tr\right)=\dfrac{\partial^{2}T}{\partial r^{2}}+\frac1r\pd Tr\approx\frac{T_{i+1,j}-2T_{i,j}+T_{i-1,j}}{\Delta r_j^2}+\frac1{r_i}\,\frac{T_{i+1,j}-T_{i-1,j}}{2\Delta r_j}.
+	\end{equation}
+	
+	\subsection{Aïllament de la temperatura incògnita $T_{i,j+1}$}
+	Posem $\beta=\dfrac{k_m}{\rho_m\Cst v_z}$ (unitats de longitud) i $\mathcal R_{i,j}$ per al segon membre radial~\eqref{eq:base_r}. Substituint~\eqref{eq:base_z} i~\eqref{eq:base_r} a~\eqref{eq:base_pde} i dividint per $\rho_m\Cst v_z/\Delta z$:
+	\begin{equation}
+		T_{i,j+1}-T_{i,j}=\beta\Delta z\,\mathcal R_{i,j}+\frac\beta{\Delta z}\big(T_{i,j+1}-2T_{i,j}+T_{i,j-1}\big).
+	\end{equation}
+	Agrupant $T_{i,j+1}$ a l'esquerra, per als nodes interns ($0<i<N_r$):
+	\begin{equation}\label{eq:base_T}
+		T_{i,j+1}=\frac{\displaystyle T_{i,j}\left(1-\frac{2\beta}{\Delta z}\right)+\beta\,\Delta z\left[\frac{T_{i+1,j}-2T_{i,j}+T_{i-1,j}}{\Delta r_j^2}+\frac1{r_i}\frac{T_{i+1,j}-T_{i-1,j}}{2\Delta r_j}\right]+\frac\beta{\Delta z}\,T_{i,j-1}}{1-\dfrac\beta{\Delta z}} .
+	\end{equation}
+	amb $\beta/\Delta z=k_m/(\rho_m\Cst v_z\Delta z)$. Cal observar que fa servir dos nivells anteriors ($j$ i $j-1$): al primer pas ($j=0$) cal inventar-se $T_{i,-1}$ (per exemple $T_{i,-1}=T_{i,0}$).
+	
+	\subsection{Nodes frontera}
+	\paragraph{Node de l'eix de simetria ($i=0$, $r=0$).}
+	A l'eix, el terme $\frac1r\partial_rT$ és indeterminat ($0/0$). S'aplica la regla de L'Hôpital (el límit d'un quocient $0/0$ és el quocient de les derivades del numerador i del denominador): com que $\partial_rT|_{r=0}=0$,
+	\begin{equation}
+		\lim_{r\to0}\frac1r\pd Tr=\dfrac{\partial^{2}T}{\partial r^{2}}\quad\Longrightarrow\quad\left(\dfrac{\partial^{2}T}{\partial r^{2}}+\frac1r\pd Tr\right)\Big|_{r=0}=2\,\dfrac{\partial^{2}T}{\partial r^{2}}.
+	\end{equation}
+	Considerant la condició de simetria axial ($T_{-1,j}=T_{1,j}$), la diferència central $(T_{1,j}-2T_{0,j}+T_{-1,j})/\Delta r_j^2$ dóna $\partial_r^2T\approx2(T_{1,j}-T_{0,j})/\Delta r_j^2$ i l'equació aïllada per al node $i=0$ resulta
+	\begin{equation}\label{eq:base_T0}
+		T_{0,j+1}=\frac{\displaystyle T_{0,j}\left(1-\frac{2\beta}{\Delta z}\right)+\beta\,\Delta z\left[\frac{4\,(T_{1,j}-T_{0,j})}{\Delta r_j^2}\right]+\frac\beta{\Delta z}\,T_{0,j-1}}{1-\dfrac\beta{\Delta z}} .
+	\end{equation}
+	
+	\paragraph{Node de la superfície exterior ($i=N_r$, $r=R(z)$).}
+	A la frontera radial exterior s'imposa el balanç de flux de calor:
+	\begin{equation}\label{eq:base_bc}
+		-k_m\left.\pd Tr\right|_{r=R(z_j)}=\qext(z_j).
+	\end{equation}
+	Aproximant la derivada radial mitjançant diferències cap enrere (\emph{backward differences}) de segon ordre de precisió (s'obté ajustant una paràbola pels tres últims nodes i derivant-la a $r=R$):
+	\begin{equation}\label{eq:base_back}
+		\left.\pd Tr\right|_{i=N_r}\approx\frac{3T_{N_r,j}-4T_{N_r-1,j}+T_{N_r-2,j}}{2\Delta r_j}.
+	\end{equation}
+	Aïllant la temperatura de la superfície $T_{N_r,j}$:
+	\begin{equation}\label{eq:base_TN}
+		T_{N_r,j}=\frac43\,T_{N_r-1,j}-\frac13\,T_{N_r-2,j}-\frac{2\Delta r_j\,\qext(z_j)}{3k_m}.
+	\end{equation}
+	Com que $\qext$ depèn de $T_{N_r,j}$ (a través de $T^4$ i de $T$), aquesta equació és \emph{implícita} en $T_{N_r,j}$. S'ha de resoldre amb un mètode iteratiu escalar: $G(T_{N_r})=\dfrac{k_m}{2\Delta r_j}\left(3T_{N_r}-4T_{N_r-1}+T_{N_r-2}\right)+\qext(T_{N_r})=0$, per Newton o punt fix.
+	
+	%=====================================================================
+	\section{Anàlisi crítica de l'esquema base i per què cal substituir-lo}\label{sec:analisi}
+	%=====================================================================
+	\begin{finalitat}
+		Abans de programar, convé comprovar si l'esquema~\eqref{eq:base_T} és estable i consistent. Es farà amb nombres adimensionals; el resultat és que, \emph{en el règim físic del procés, les condicions de validesa de l'esquema són incompatibles entre si}. Això justifica canviar d'esquema i evita perdre setmanes depurant un codi que no pot convergir.
+	\end{finalitat}
+	
+	Definim dos nombres adimensionals de l'esquema (amb $\beta=\alpha/v_z$, $\alpha=k_m/(\rho_m\Cst)$):
+	\begin{equation}
+		\Gamma=\frac{\beta}{\Delta z}=\frac{\alpha}{v_z\Delta z},\qquad
+		\mathrm{Fo}_r=\frac{\beta\,\Delta z}{\Delta r^2}=\frac{\alpha\,\Delta z}{v_z\,\Delta r^2}.
+	\end{equation}
+	$\Gamma$ és l'inverse d'un nombre de Péclet de cel·la axial; $\mathrm{Fo}_r$ és un nombre de Fourier que mesura la difusió radial en un pas axial.
+	
+	\paragraph{(i) Anàlisi de von Neumann.} Es descompon l'error en modes propis de l'operador radial discret, $\mathcal R\,\varphi=-\lambda_r\varphi$, amb $0\le\lambda_r\le\lambda_{\max}\approx4/\Delta r^2$ (la cota $4/\Delta r^2$ és la de la diferència central de $\partial_r^2$; el terme $\frac1r\partial_r$ la fa pujar lleugerament prop de la paret). Per a un mode $T_{\cdot,j}=G^j\varphi$, l'esquema~\eqref{eq:base_T} dóna, amb $\mu=\beta\,\Delta z\,\lambda_r\in[0,\mu_{\max}]$ i $\mu_{\max}\approx4\,\mathrm{Fo}_r$,
+	\begin{equation}\label{eq:vn}
+		p(G)\equiv(1-\Gamma)\,G^2-(1-2\Gamma-\mu)\,G-\Gamma=0 .
+	\end{equation}
+	Per a un polinomi quadràtic $aG^2+bG+c$ amb $a>0$, les dues arrels compleixen $|G|\le1$ si i només si $p(1)\ge0$, $p(-1)\ge0$ i $|c|\le a$ (criteri de Jury). Aquí:
+	\begin{itemize}[leftmargin=1.5em]
+		\item $p(1)=\mu\ge0$ sempre.
+		\item $|c|\le a$ equival a $\Gamma\le1-\Gamma$, és a dir, $\Gamma\le\tfrac12$. Aquesta condició és la manifestació de l'ellipticitat: el pas axial no pot ser fi, $\Delta z\ge2\beta$. Per $\Gamma\ge1$ el denominador $1-\Gamma$ de~\eqref{eq:base_T} s'anul·la o és negatiu.
+		\item $p(-1)=2-4\Gamma-\mu\ge0$, que amb $\mu_{\max}\approx4\,\mathrm{Fo}_r$ dóna $\Gamma+\mathrm{Fo}_r\le\tfrac12$.
+	\end{itemize}
+	
+	\paragraph{(ii) Incompatibilitat.} La condició $\Gamma+\mathrm{Fo}_r=\dfrac\beta{\Delta z}+\dfrac{\beta\,\Delta z}{\Delta r^2}\le\dfrac12$ té un mínim del membre esquerre respecte de $\Delta z$ (la mitjana aritmètica és major o igual que la geomètrica) a $\Delta z=\Delta r$, on val $2\beta/\Delta r$. Per tant, hi ha algun $\Delta z$ estable només si
+	\begin{equation}
+		\Delta r\ \ge\ 4\beta=\frac{4\,\alpha}{v_z}.
+	\end{equation}
+	Amb els valors de l'annex~\ref{ann:odm} ($\alpha\approx8\times10^{-5}\,\mathrm{m^2/s}$, $v_z=0{,}1$\,m/s), $\beta\approx0{,}8$\,mm i $\Delta r\ge3{,}2$\,mm: per a una barra de radi $R_0=20$\,mm això permet \emph{6 punts radials}, insuficient per resoldre una crosta de pocs mil·límetres i els forts gradients prop de la superfície.
+	
+	\paragraph{(iii) Confirmació numèrica.} S'ha implementat l'esquema~\eqref{eq:base_T}--\eqref{eq:base_T0} per al problema de conducció pura de la prova V1 (propietats constants, $R_0=40$\,mm, $\alpha=4{,}1\times10^{-5}\,\mathrm{m^2/s}$, $v_z=50$\,mm/s, $\beta=0{,}825$\,mm, temperatura superficial fixa) i s'ha integrat fins a $\mathrm{Fo}=0{,}2$. Amb $N_r=10$ ($\Delta r=4$\,mm, $\Delta r/\beta=4{,}8$) l'esquema és estable i reprodueix la sèrie de Bessel (error màxim 0,002--0,006) per a $\Delta z=3$--$6$\,mm; per a $\Delta z\le2$\,mm (excés de $\Gamma$) i per a $\Delta z\ge8$\,mm (excés de $\mathrm{Fo}_r$) divergeix; a $\Delta z=7$\,mm ($\Gamma+\mathrm{Fo}_r=0{,}48$) ja creix lentament, per l'efecte del terme $\frac1r\partial_r$ sobre $\lambda_{\max}$, de manera que el límit pràctic és lleugerament inferior a $\tfrac12$. Amb $\Delta r=2$\,mm i $1$\,mm ($N_r=20$ i $40$) i passos axials de $0{,}3$ a $1{,}5$\,mm, que són els que donarien una resolució útil, l'esquema divergeix sempre.
+	
+	\begin{resultat}
+		L'esquema base només és estable si $\Gamma+\mathrm{Fo}_r\lesssim\tfrac12$, cosa que exigeix $\Delta r\gtrsim4\alpha/v_z$. A les velocitats i resolucions radials d'interès, aquesta condició no es compleix. El defecte és estructural: barreja un esquema de marxa (que només necessita la informació aigües amunt) amb una derivada segona axial (que necessita informació aigües avall). La solució és (a) eliminar el terme axial quan $\mathrm{Pe}_L\gg1$ (secció~\ref{sec:pe}), i (b) resoldre cada pas amb un esquema \emph{implícit} en $z$, que no té restricció de pas. L'esquema base queda com a referència didàctica i com a prova de validació per al cas $\mathrm{Pe}\sim1$.
+	\end{resultat}
+	
+	\begin{nota}[Si es vol conservar la conducció axial]
+		Si es detecta que $\mathrm{Pe}_L$ no és gran (per exemple, a velocitats molt baixes), s'ha de resoldre el problema 2D complet com a sistema algebraic acoblat sobre tota la malla $(\eta,z)$ amb una condició $\partial_zT=0$ a la sortida, amb Newton i un solucionador de sistemes dispersos. No es pot marxar en $z$. Aquest solucionador s'ha implementat (annex~\ref{ann:matlab}) i s'usa a la secció~\ref{sec:axial}.
+	\end{nota}
+	
+	%=====================================================================
+	\section{Esquema recomanat: volums finits implícits amb entalpia}\label{sec:rec}
+	%=====================================================================
+	\begin{finalitat}
+		S'adopta una discretització que (i) és \emph{conservativa} (garanteix que l'energia que surt per la superfície és exactament la que s'ha perdut a l'interior), (ii) és \emph{implícita} en $z$ (estable per a qualsevol $\Delta z$) i (iii) treballa amb l'\emph{entalpia} (la calor latent es compta bé encara que $T_l-T_s$ sigui petit). Es treballa en la coordenada $\eta$ de la secció~\ref{sec:eta}, de manera que el pas radial és fix.
+	\end{finalitat}
+	
+	\subsection{Malla i notació}
+	\begin{itemize}[leftmargin=1.5em]
+		\item Radial: $\eta_i=i\,\Delta\eta$, $i=0,\dots,N_r$, amb $\Delta\eta=1/N_r$ constant. Les cares dels volums de control són a $\eta_{i\pm1/2}=\eta_i\pm\Delta\eta/2$.
+		\item Axial: $z_j=j\,\Delta z$. Convé triar $\Delta z$ de manera que $\Lmot$ sigui múltiple enter de $\Delta z$ (perquè la discontinuïtat de contorn coincideixi amb una cara de cel·la), i un pas més fi prop de $z=0$ i de $z=\Lmot$, on els gradients superficials són grans.
+		\item Incògnita del pas: $T_i\equiv T_i^{j+1}$; coneguda: $T_i^j$. $\rho_i=\rho(T_i)$, $k_i=k(T_i)$, $h_i=h(T_i)$, i $\bar k_{i\pm1/2}=(k_i+k_{i\pm1})/2$.
+		\item $R\equiv R^{j+1}$ i $a_i=-\eta_i\,\dfrac{R^{j+1}-R^{j}}{\Delta z\,R^{j+1}}$ (amb $a_0=0$).
+	\end{itemize}
+	
+	\subsection{Deducció dels termes difusius per volums finits}
+	Multiplicant~\eqref{eq:eta} per $\eta$ i integrant-la sobre el volum de control $[\eta_{i-1/2},\eta_{i+1/2}]$, el membre dret s'integra exactament:
+	\begin{equation}
+		\frac1{R^2}\int_{\eta_{i-1/2}}^{\eta_{i+1/2}}\pd{}{\eta}\!\left(k\,\eta\,\pd T\eta\right)\rd\eta=\frac1{R^2}\Big[\eta_{i+1/2}k_{i+1/2}\,\pd T\eta\Big|_{i+1/2}-\eta_{i-1/2}k_{i-1/2}\,\pd T\eta\Big|_{i-1/2}\Big].
+	\end{equation}
+	Aproximant els gradients a les cares per $(T_{i+1}-T_i)/\Delta\eta$ i dividint pel «volum» $\eta_i\Delta\eta$, s'obté l'operador difusiu de cada tipus de node:
+	\begin{align}
+		D_i&=\frac1{R^2}\Big[c_i^{+}(T_{i+1}-T_i)-c_i^{-}(T_i-T_{i-1})\Big],\quad c_i^{\pm}=\frac{\eta_{i\pm1/2}\,\bar k_{i\pm1/2}}{\eta_i\,\Delta\eta^{2}},\quad0<i<N_r,\label{eq:Di}\\[2pt]
+		D_0&=\frac{4\,\bar k_{1/2}}{R^2\,\Delta\eta^{2}}\,(T_1-T_0),\label{eq:D0}\\[2pt]
+		D_{N_r}&=\frac1{R^2V_N}\left[-R\,\qext(T_{N_r})-\eta_{N_r-1/2}\,\bar k_{N_r-1/2}\,\frac{T_{N_r}-T_{N_r-1}}{\Delta\eta}\right],\quad V_N=\frac{\Delta\eta}2\left(1-\frac{\Delta\eta}4\right).\label{eq:DN}
+	\end{align}
+	\emph{Eix.} El volum de control és $[0,\Delta\eta/2]$, amb pes $\int_0^{\Delta\eta/2}\eta\,\rd\eta=\Delta\eta^2/8$ i flux a la cara $\Delta\eta/2$; això dóna~\eqref{eq:D0}, que coincideix amb el resultat de L'Hôpital de l'esquema base. \emph{Superfície.} El volum de control és $[\eta_{N_r-1/2},1]$ amb pes $V_N$; el flux a la cara $\eta=1$ \emph{no s'aproxima}: es posa directament el valor de la condició de contorn, $k\,\partial_\eta T|_{\eta=1}=-R\,\qext$.
+	
+	\begin{finalitat}
+		El node de superfície~\eqref{eq:DN} substitueix la fórmula de segon ordre~\eqref{eq:base_TN} per un \emph{balanç d'energia} sobre mitja cel·la. Això evita extrapolar fora de la malla, incorpora el flux no lineal sense reordenar equacions i, sobretot, fa que el balanç global d'energia es tanqui de manera exacta (apartat~\ref{sec:conserv}).
+	\end{finalitat}
+	
+	\subsection{Terme de deriva i esquema \emph{upwind}}
+	El terme $\rho v_z\,a\,\partial_\eta h$ és una advecció en la direcció de $\eta$ creixent ($a\ge0$): la informació viatja cap a $\eta$ gran quan $z$ avança. La derivada es pot aproximar amb una diferència central o amb una diferència cap enrere (\emph{upwind}), $(h_i-h_{i-1})/\Delta\eta$. L'\emph{upwind} utilitza el punt d'on ve la informació (el de $\eta$ menor) i, per construcció, el coeficient de $h_{i-1}$ al jacobià és negatiu i el de $h_i$ positiu, de manera que la matriu manté la diagonal dominant i no apareixen oscil·lacions. Amb un desenvolupament de Taylor, $(h_i-h_{i-1})/\Delta\eta=\partial_\eta h-\tfrac{\Delta\eta}2\partial_\eta^2h+\dots$: l'error és de primer ordre i actua com una petita difusió numèrica, però afecta només un terme proporcional a $R^{\prime}/R$, que és petit.
+	
+	\subsection{Residu discret}
+	Per a cada node $i=0,\dots,N_r$, l'equació és (Euler implícit en $z$):
+	\begin{equation}\label{eq:F}
+		\boxed{\;F_i(\mathbf T)=\rho_i\,v_z\left[\frac{h_i-h_i^{j}}{\Delta z}+a_i\,\frac{h_i-h_{i-1}}{\Delta\eta}\right]-D_i=0\;}
+	\end{equation}
+	Utilitzem $h$ de~\eqref{eq:h}, de manera que la calor latent és exacta: no hi ha cap ``capacitat calorífica'' avaluada amb el pas anterior.
+	
+	\subsection{Mètode de Newton amb jacobià tridiagonal}\label{sec:newton}
+	El sistema~\eqref{eq:F} és no lineal en $\mathbf T=(T_0,\dots,T_{N_r})$. Es resol per iteracions de Newton (annex~\ref{ann:num}): $\mathbf J\,\boldsymbol\delta=-\mathbf F$, $\mathbf T\leftarrow\mathbf T+\omega\boldsymbol\delta$, fins que $\|\boldsymbol\delta\|_\infty<\mathrm{tol}$. El jacobià $\mathbf J$ és tridiagonal (cada equació només involucra $T_{i-1},T_i,T_{i+1}$), de manera que cada iteració es resol amb l'algorisme de Thomas (annex~\ref{ann:num}) en $\mathcal O(N_r)$ operacions. Es negligeixen $\rd\rho/\rd T$ i $\rd k/\rd T$ al jacobià (quasi-Newton): afecten la velocitat de convergència, no la solució. Els coeficients són
+	\begin{align}
+		J_{i,i}&=\rho_iv_z\Cst_i\left(\frac1{\Delta z}+\frac{a_i}{\Delta\eta}\right)+\frac{c_i^{+}+c_i^{-}}{R^2},\\
+		J_{i,i-1}&=-\rho_iv_z\,a_i\,\frac{\Cst_{i-1}}{\Delta\eta}-\frac{c_i^{-}}{R^2},\qquad J_{i,i+1}=-\frac{c_i^{+}}{R^2},\\
+		J_{0,0}&=\frac{\rho_0v_z\Cst_0}{\Delta z}+\frac{4\bar k_{1/2}}{R^2\Delta\eta^2},\qquad J_{0,1}=-\frac{4\bar k_{1/2}}{R^2\Delta\eta^2},\\
+		J_{N_r,N_r}&=\rho_{N_r}v_z\Cst_{N_r}\left(\frac1{\Delta z}+\frac{a_{N_r}}{\Delta\eta}\right)+\frac1{R^2V_N}\left[R\,\qext^{\prime}+\frac{\eta_{N_r-1/2}\bar k_{N_r-1/2}}{\Delta\eta}\right],\\
+		J_{N_r,N_r-1}&=-\rho_{N_r}v_z\,a_{N_r}\frac{\Cst_{N_r-1}}{\Delta\eta}-\frac{\eta_{N_r-1/2}\bar k_{N_r-1/2}}{R^2V_N\,\Delta\eta},
+	\end{align}
+	amb la derivada del flux de contorn respecte de la temperatura superficial,
+	\begin{align}
+		\text{Zona 1:}\quad\qext^{\prime}&=h_{\mathrm{gap}}+\frac{4\sigma(T^K)^3}{\Xi(z)},\\
+		\text{Zona 2:}\quad\qext^{\prime}&=A\,W^n(1-B\Taig)+4\varepsilon_{cu}\sigma(T^K)^3+h_{\mathrm{nat}} .
+	\end{align}
+	\begin{nota}[Robustesa de Newton]
+		$\Cst$ és discontínua a $T_s$ i $T_l$. Si Newton oscil·la entre dos costats d'una discontinuïtat, s'aplica \emph{sotarelaxació} ($\omega<1$) o una cerca lineal (reduir $\omega$ fins que $\|\mathbf F\|$ decreixi). Un bon valor inicial per a Newton és la solució del pas anterior ($\mathbf T^{(0)}=\mathbf T^j$).
+	\end{nota}
+	
+	\subsection{Conservació d'energia discreta}\label{sec:conserv}
+	Es multipliquen les equacions de cada node pel pes del seu volum de control, $w_i=\eta_i\Delta\eta$ per als nodes interns, $w_0=\Delta\eta^2/8$ a l'eix i $w_{N_r}=V_N$ a la superfície (aquests pesos sumen $1/2=\int_0^1\eta\,\rd\eta$). Posant $\phi_{i+1/2}=\eta_{i+1/2}\,\bar k_{i+1/2}\,(T_{i+1}-T_i)/\Delta\eta$ (el «flux» a la cara $i+1/2$), resulta
+	\begin{align*}
+		w_iD_i&=\frac{1}{R^2}\big[\phi_{i+1/2}-\phi_{i-1/2}\big],\quad0<i<N_r,\\
+		w_0D_0&=\frac{1}{R^2}\,\phi_{1/2},\qquad
+		w_{N_r}D_{N_r}=\frac1{R^2}\big[-R\,\qext-\phi_{N_r-1/2}\big].
+	\end{align*}
+	(El primer cas és la definició de $c_i^\pm$; el de l'eix usa $\eta_{1/2}=\Delta\eta/2$, de manera que $4\bar k_{1/2}(T_1-T_0)/\Delta\eta^2\cdot\Delta\eta^2/8=\phi_{1/2}$.) En sumar sobre tots els nodes, cada $\phi_{i+1/2}$ apareix una vegada amb signe $+$ i una altra amb signe $-$ i s'anul·la (suma telescòpica); només sobreviu el terme de contorn:
+	\begin{equation}
+		\sum_{i=0}^{N_r}w_i\,D_i=-\frac{\qext}{R}.
+	\end{equation}
+	És a dir, tota l'energia que la conducció treu de l'interior és \emph{exactament} la que surt pel contorn. Això garanteix que, en el balanç global d'energia de la secció~\ref{sec:vv}, l'únic error sigui el del model (no el de la discretització radial), una propietat que no té el node de superfície de segon ordre de l'esquema explícit.
+	
+	\subsection{Propietats de l'esquema}
+	Euler implícit en $z$ i \emph{upwind} en $\eta$ són incondicionalment estables (no hi ha cap restricció del tipus $\Gamma+\mathrm{Fo}_r\lesssim\tfrac12$ de la secció~\ref{sec:analisi}; ho confirma la prova V1). La precisió és $\mathcal O(\Delta z)$ en $z$ i $\mathcal O(\Delta\eta^2)$ per a la difusió. Es pot millorar el pas en $z$ amb Crank--Nicolson només on la solució és suau (sense canvi de fase); la ordre real s'ha de mesurar a la verificació (secció~\ref{sec:vv}).
+	
+	%=====================================================================
+	\section{Acoblament amb el radi, densitat mitjana, contorns i propietats discretes}\label{sec:acoblament}
+	%=====================================================================
+	\begin{finalitat}
+		L'equació d'energia necessita $R(z)$, però $R(z)$ es calcula amb el camp de temperatures. Aquesta secció tanca el cicle de la figura~\ref{fig:cicle}: dóna la forma discreta de la densitat, de la densitat mitjana, de $R$, dels fluxos de contorn i de les propietats de la zona pastosa, i el bucle de punt fix que els resol conjuntament.
+	\end{finalitat}
+	
+	\subsection{Densitat mitjana i contracció volumètrica}
+	La densitat local del node $(i,j)$ es determina segons la seva temperatura:
+	\begin{equation}\label{eq:rho_disc}
+		\rho_{i,j}=
+		\begin{cases}
+			\rho_l, & T_{i,j}>T_l,\\[2pt]
+			\rho_l+(\rho_s-\rho_l)\dfrac{T_l-T_{i,j}}{T_l-T_s}, & T_s\le T_{i,j}\le T_l,\\[8pt]
+			\rho_s, & T_{i,j}<T_s.
+		\end{cases}
+	\end{equation}
+	La densitat mitjana de la secció transversal $\bar\rho(z_j)$ s'obté integrant radialment la densitat local:
+	\begin{equation}\label{eq:rhobar_dr}
+		\bar\rho(z_j)=\frac2{R(z_j)^2}\int_0^{R(z_j)}\rho(r,z_j)\,r\,\rd r .
+	\end{equation}
+	Discretitzant la integral mitjançant la regla del trapezi, que aproxima l'àrea sota $f$ en cada interval per la d'un trapezi, $\int_a^bf\,\rd x\approx\tfrac{f(a)+f(b)}2\,(b-a)$:
+	\begin{equation}\label{eq:rhobar_trap}
+		\bar\rho(z_j)\approx\frac2{R(z_j)^2}\sum_{i=0}^{N_r-1}\left(\frac{\rho_{i,j}\,r_i+\rho_{i+1,j}\,r_{i+1}}2\right)\Delta r_j .
+	\end{equation}
+	En la coordenada $\eta$ ($r_i=R\eta_i$, $\Delta r=R\Delta\eta$) el factor $R$ es cancel·la i la regla és
+	\begin{equation}\label{eq:rhobar_num}
+		\bar\rho^{\,j}=\Delta\eta\sum_{i=0}^{N_r-1}\big(\rho_i\,\eta_i+\rho_{i+1}\,\eta_{i+1}\big).
+	\end{equation}
+	Per conservació de la massa en règim permanent, el radi actualitzat de la barra $R(z_j)$ i el gruix de l'air gap $R_a(z_j)$ valen
+	\begin{equation}
+		R(z_j)=R_0\sqrt{\frac{\rho_l}{\bar\rho(z_j)}},\qquad R_a(z_j)=R_0-R(z_j),
+	\end{equation}
+	i el pas discretitzat radial per al disc següent s'actualitza com
+	\begin{equation}
+		\Delta r_{j+1}=\frac{R(z_j)}{N_r}.
+	\end{equation}
+	(En la coordenada $\eta$, aquest pas és simplement $\Delta\eta=1/N_r$, i el que canvia és el factor $R$ de l'operador.)
+	
+	\subsection{Bucle de punt fix: radi, temperatura i motlle}
+	$R^{j+1}$ depèn de $\bar\rho(T^{j+1})$ i alhora entra a~\eqref{eq:F}; $\Tmot$ depèn de $\qext$, que depèn de $T^{j+1}$. Es resol per iteració de punt fix a cada pas axial:
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{(\arabic*)}]
+		\item Inicialitzar $R^{(0)}=R^j$ i $\Tmot^{(0)}=\Tmot^j$.
+		\item Resoldre Newton~\eqref{eq:F} amb $R^{(m)}$ i $\Tmot^{(m)}$ $\Rightarrow\mathbf T^{j+1}$.
+		\item Calcular $\bar\rho^{j+1}$ amb~\eqref{eq:rhobar_num} i $R^{(m+1)}=R_0\sqrt{\rho_l/\bar\rho^{j+1}}$; a la Zona~1 actualitzar $\Tmot^{(m+1)}$ amb~\eqref{eq:Tmot}.
+		\item Si $|R^{(m+1)}-R^{(m)}|/R_0<\varepsilon_R$ i $|\Tmot^{(m+1)}-\Tmot^{(m)}|<\varepsilon_T$, acceptar; altrament tornar al pas (2) (típicament 2--3 iteracions; si no convergeix, es sotarelaxa $R^{(m+1)}\leftarrow\omega_RR^{(m+1)}+(1-\omega_R)R^{(m)}$).
+	\end{enumerate}
+	
+	\subsection{Expressió analítica de $\qext(z_j)$}
+	\paragraph{Zona 1: dins del motlle ($0\le z_j\le\Lmot$).}
+	\begin{equation}\label{eq:q1_disc}
+		\qext(z_j)=h_{\mathrm{gap}}\big[T_{N_r,j}-\Tmot\big]+\frac{\sigma\Big[(T_{N_r,j}^K)^4-(\Tmot^K)^4\Big]}{\Xi(z_j)},
+	\end{equation}
+	amb $h_{\mathrm{gap}}$ de~\eqref{eq:hgap}. Per $h_c\to\infty$, el primer terme és la conducció pura~\eqref{eq:qcd}.
+	\begin{nota}[Nota de codi]
+		Quan $R_a=0$ ($R(z_j)=R_0$), s'aplica una resistència per contacte $h_{\mathrm{contacte}}(T_{N_r,j}-\Tmot)$ per evitar la divisió per zero al logaritme. Amb la forma~\eqref{eq:hgap} aquest cas ja queda cobert de manera contínua, sense necessitat d'un \texttt{if}.
+	\end{nota}
+	
+	\paragraph{Zona 2: refredament secundari ($\Lmot<z_j\le\Ltot$).}
+	\begin{equation}\label{eq:q2_disc}
+		\qext(z_j)=A\,\big(W(z_j)\big)^n(1-B\,\Taig)\big[T_{N_r,j}-\Taig\big]+\varepsilon_{cu}\sigma\Big[(T_{N_r,j}^K)^4-(\Tamb^K)^4\Big]+h_{\mathrm{nat}}\big[T_{N_r,j}-\Tamb\big].
+	\end{equation}
+	
+	\subsection{Definició de les propietats a la zona pastosa}
+	\begin{itemize}[leftmargin=1.5em]
+		\item \textbf{Fracció de líquid:}
+		\begin{equation}
+			f_l(T_{i,j})=\frac{T_{i,j}-T_s}{T_l-T_s}\ \ (\text{limitada a }[0,1]),\qquad g_l=\frac{\rho_lf_l}{\rho_m}.
+		\end{equation}
+		\item \textbf{Densitat i conductivitat efectives:}
+		\begin{equation}
+			\rho_m(T_{i,j})=f_l\rho_l+(1-f_l)\rho_s,\qquad k_m(T_{i,j})=f_lk_l+(1-f_l)k_s .
+		\end{equation}
+		\item \textbf{Capacitat calorífica equivalent} ($\Cst$) de~\eqref{eq:Cstar}:
+		\begin{equation}
+			\Cst(T_{i,j})=
+			\begin{cases}
+				C_{p,l}, & T_{i,j}>T_l,\\[2pt]
+				\dfrac{\rho_lf_lC_{p,l}+\rho_s(1-f_l)C_{p,s}}{\rho_m}+\dfrac{L_f\,\rho_l\rho_s}{\rho_m^2\,(T_l-T_s)}, & T_s\le T_{i,j}\le T_l,\\[10pt]
+				C_{p,s}, & T_{i,j}<T_s.
+			\end{cases}
+		\end{equation}
+	\end{itemize}
+	
+	\subsection{Regularització de l'interval de solidificació}\label{sec:regul}
+	Si el material és coure pur ($T_s\approx T_l$), l'interval és gairebé nul i $\Cst\propto1/(T_l-T_s)$ divergeix. S'imposa un interval mínim $T_l-T_s\ge\Delta T_{\mathrm{reg}}$ (p.\,ex. 1--5\,K) i es comprova que els indicadors (profunditat del pou, gruix de crosta) no depenen d'aquest valor. Aquesta comprovació forma part de l'estudi de sensibilitat.
+	
+	%=====================================================================
+	\section{Algorisme complet}\label{sec:algo}
+	%=====================================================================
+	\begin{finalitat}
+		Aquesta secció uneix totes les peces en un procediment seqüencial que es pot programar directament. La figura~\ref{fig:flux} en dóna el diagrama de flux.
+	\end{finalitat}
+	
+	\begin{figure}[H]
+		\centering
+		\begin{tikzpicture}[node distance=0.7cm,
+			blk/.style={draw,rounded corners,align=center,minimum width=7.6cm,minimum height=0.8cm,fill=blue!5,font=\small},
+			dec/.style={draw,diamond,aspect=3,align=center,fill=orange!12,inner sep=1pt,font=\small},
+			>={Stealth[length=2.3mm]}]
+			\node[blk] (a) {Dades d'entrada, propietats, malla ($N_r$, $\Delta z$)};
+			\node[blk,below=of a] (b) {Condició inicial: $T_i^{0}=T_0$, $R^{0}=R_0$, $j=0$};
+			\node[blk,below=of b] (c) {Estimació: $R^{(0)}=R^{j}$, $\Tmot^{(0)}=\Tmot^{j}$};
+			\node[blk,below=of c] (d) {Newton tridiagonal per a $\mathbf T^{j+1}$};
+			\node[blk,below=of d] (e) {$\bar\rho^{j+1}\Rightarrow R^{(m+1)}$; actualitzar $\Tmot$};
+			\node[dec,below=of e] (f) {convergència\\de $R$ i $\Tmot$?};
+			\node[blk,below=of f] (g) {Acceptar el pas, desar $T$, $R$, $\qext$; $j\leftarrow j+1$};
+			\node[dec,below=of g] (h) {$j=N_z$?};
+			\node[blk,below=of h] (i) {Postprocessat: pou, crosta, $R_a(z)$, balanç};
+			\draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (c)--(d); \draw[->] (d)--(e); \draw[->] (e)--(f);
+			\draw[->] (f)--(g) node[midway,right,font=\scriptsize]{sí};
+			\draw[->] (g)--(h);
+			\draw[->] (h)--(i) node[midway,right,font=\scriptsize]{sí};
+			\draw[->] (f.east) -- ++(1.9,0) |- (d.east) node[pos=0.25,right,font=\scriptsize]{no};
+			\draw[->] (h.west) -- ++(-1.9,0) |- (c.west) node[pos=0.25,left,font=\scriptsize]{no};
+		\end{tikzpicture}
+		\caption{Diagrama de flux de l'algorisme de marxa en $z$.}\label{fig:flux}
+	\end{figure}
+	
+	\begin{lstlisting}[caption={Pseudocodi de l'algorisme (marxa en $z$)},language={}]
+		inicialitzar T[i] = T0 per a i = 0..Nr; R = R0; Tmot = Tmot_inicial
+		per cada pas axial j = 0..Nz-1:
+		R_old = R; h_old = h(T)                 # estat del pas anterior
+		R_new = R_old; Tmot_new = Tmot
+		repetir (punt fix):
+		a_i = -eta_i * (R_new - R_old) / (dz * R_new)
+		repetir (Newton):
+		F = residu(T, h_old, R_new, a, Tmot_new)       # eq. (F)
+		J = jacobia_tridiagonal(T, R_new, a, Tmot_new)
+		delta = Thomas(J, -F)
+		T = T + omega * delta
+		fins que max|delta| < tol
+		rho_bar = Delta_eta * sum(rho_i*eta_i + rho_{i+1}*eta_{i+1})
+		R_nou = R0 * sqrt(rho_l / rho_bar)
+		si Zona 1: Tmot_nou = T_w + q_ext * R * [ln(Re/R0)/k_mot + 1/(Re*h_w)]
+		convergit = |R_nou - R_new|/R0 < epsR  i  |Tmot_nou - Tmot_new| < epsT
+		R_new = R_nou; Tmot_new = Tmot_nou
+		fins que convergit
+		R = R_new; desar T, R, q_ext, Tmot a la posicio z_{j+1}
+		postprocessar: pou, crosta, air gap, balanc d'energia
+	\end{lstlisting}
+	
+	%=====================================================================
+	\part{Verificació, resultats i planificació}
+	%=====================================================================
+	\section{Adimensionalització i nombres característics}\label{sec:adim}
+	%=====================================================================
+	\begin{finalitat}
+		Els nombres adimensionals diuen \emph{quin mecanisme domina} sense haver de resoldre el problema, ajuden a triar la malla i permeten comparar una línia de colada real amb la literatura. També proporcionen estimacions ràpides per validar els resultats del codi.
+	\end{finalitat}
+	
+	Prenent $R_0$ com a longitud, $T_0-T_w$ com a escala de temperatura i $\alpha=k/(\rho C_p)$ com a difusivitat, l'equació reduïda de propietats constants es redueix a $\partial_\zeta\theta=\frac1\eta\partial_\eta(\eta\,\partial_\eta\theta)$ amb el «temps» adimensional
+	\begin{equation}
+		\mathrm{Fo}(z)=\frac{\alpha\,t}{R_0^2}=\frac{\alpha\,z}{v_z\,R_0^2},\qquad t=\frac z{v_z}.
+	\end{equation}
+	Els paràmetres que governen el comportament són:
+	\begin{table}[H]
+		\centering\small
+		\begin{tabular}{@{}p{3.6cm}p{4.2cm}p{6.4cm}@{}}
+			\toprule
+			\textbf{Nombre} & \textbf{Definició} & \textbf{Què indica}\\
+			\midrule
+			Péclet axial $\mathrm{Pe}_L$ & $v_zL/\alpha$ & si es pot negligir la conducció axial ($\gg1$)\\
+			Biot $\mathrm{Bi}$ & $h_{\mathrm{eq}}R_0/k$ & si el control és el contorn ($\ll1$) o la conducció interna ($\gg1$)\\
+			Stefan $\mathrm{Ste}$ & $C_p\,(T_l-T_s)/L_f$ & calor sensible \emph{versus} latent a la zona pastosa\\
+			Stefan de crosta $\mathrm{Ste}_s$ & $C_{p,s}(T_l-T_w)/L_f$ & velocitat de creixement de la crosta ($\delta\propto\sqrt{\mathrm{Ste}_s}$ per a $\mathrm{Ste}_s\ll1$)\\
+			Superescalfament $\theta_{\mathrm{sh}}$ & $C_{p,l}(T_0-T_l)/L_f$ & calor addicional que cal extreure abans de solidificar\\
+			Raó geomètrica $\varepsilon_{\mathrm{ax}}$ & $(R_0/L)^2$ & mida relativa conducció axial / radial\\
+			\bottomrule
+		\end{tabular}
+		\caption{Nombres adimensionals del problema.}
+	\end{table}
+	
+	Interpretació: $\mathrm{Bi}$ és el quocient entre la resistència de conducció interna ($R_0/k$) i la resistència del contorn ($1/h_{\mathrm{eq}}$); $\mathrm{Ste}$ és el quocient entre la calor sensible que s'extreu en l'interval $T_l-T_s$ i la calor latent; $\mathrm{Pe}_L$ és el quocient entre advecció i conducció axial (secció~\ref{sec:pe}).
+	
+	\begin{nota}[Longitud del pou: escala]
+		Per a propietats constants i temperatura superficial fixa, el centre de la barra evoluciona segons la sèrie de l'annex~\ref{ann:ref}, $\theta(0)=\sum_nC_n\,e^{-\lambda_n^2\mathrm{Fo}}$ amb $C_1=1{,}602$ i $\lambda_1=2{,}405$. L'excés de temperatura al centre cau al 90\,\% de l'inicial a $\mathrm{Fo}\approx0{,}085$ i al 50\,\% a $\mathrm{Fo}\approx0{,}20$ (valors de la sèrie completa; el primer mode sol només dóna $0{,}100$ i $0{,}201$). Com que $\mathrm{Fo}=\alpha z/(v_zR_0^2)$, l'escala de longitud és $z_{\mathrm{pou}}\sim0{,}2\,v_zR_0^2/\alpha$. La calor latent l'allarga encara més. Aquesta escala, proporcional a $v_zR_0^2/\alpha$, serveix per verificar l'ordre de magnitud i la dependència amb $v_z$ i $R_0$ del resultat numèric.
+	\end{nota}
+	
+	%=====================================================================
+	\section{Verificació i validació}\label{sec:vv}
+	%=====================================================================
+	\begin{finalitat}
+		\emph{Verificar} és comprovar que el codi resol correctament les equacions que hem escrit (preguntes de matemàtiques); \emph{validar} és comprovar que les equacions descriuen la planta real (preguntes de física). Són tasques diferents i cal fer-les en aquest ordre: no té sentit ajustar paràmetres de planta amb un codi que encara no s'ha verificat.
+	\end{finalitat}
+	
+	\subsection{Verificació numèrica}
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{V\arabic*.}]
+		\item \textbf{Conducció pura (sense canvi de fase).} Amb $\rho_s=\rho_l$ (llavors $R\equiv R_0$), propietats constants i temperatura superficial fixa $T_w$, l'equació~\eqref{eq:reduida} és equivalent a la conducció transitòria 1D d'un cilindre amb $t=z/v_z$, que té solució en sèrie de Bessel, deduïda per separació de variables a l'annex~\ref{ann:ref}:
+		\begin{equation}
+			\frac{T(\eta,z)-T_w}{T_0-T_w}=\sum_{n=1}^{\infty}\frac{2}{\lambda_nJ_1(\lambda_n)}\,J_0(\lambda_n\eta)\,\exp\!\left(-\lambda_n^2\,\frac{\alpha\,z}{v_zR_0^2}\right),\qquad J_0(\lambda_n)=0 .
+		\end{equation}
+		\emph{Finalitat:} validar l'operador difusiu, el node d'eix i l'avanç en $z$.
+		\item \textbf{Cas de Stefan (primers instants).} Amb $T_0=T_l$ (sense superescalfament), $T_s\to T_l$ i temperatura de superfície $T_w$, el gruix de crosta mentre $\delta\ll R_0$ ha de ser $\delta=2\lambda\sqrt{\alpha_s\,z/v_z}$ amb
+		\begin{equation}
+			\lambda\,e^{\lambda^2}\,\mathrm{erf}(\lambda)=\frac{\mathrm{Ste}_s}{\sqrt\pi},\qquad\mathrm{Ste}_s=\frac{C_{p,s}(T_l-T_w)}{L_f}.
+		\end{equation}
+		\emph{Finalitat:} validar el tractament de la calor latent i de la interfase. La solució és la de Neumann, deduïda a l'annex~\ref{ann:ref}.
+		\item \textbf{Balanç global d'energia.} Comprovar que l'entalpia que entra menys la que ha sortit és igual al calor extret pel contorn:
+		\begin{equation}
+			\dot m\big[\bar h(0)-\bar h(z)\big]\approx\int_0^z\qext\,2\pi R\,\rd z^{\prime},\qquad\bar h(z)=\frac{2\int\rho\,h\,\eta\,\rd\eta}{\bar\rho}.
+		\end{equation}
+		Aquí $\bar h$ és l'entalpia mitjana ponderada per massa, definida per $\dot m\,\bar h=\int\rho\,v_z\,h\,\rd A$, i la relació resulta d'integrar l'equació d'energia sobre la secció (el terme difusiu s'integra al flux de contorn, secció~\ref{sec:conserv}). Amb el node de superfície conservatiu, l'error ha de ser de l'ordre de $\Delta\rho/\rho$ (limitació~\ref{nota:lim}(i)), no de l'ordre de la discretització radial.
+		\item \textbf{Convergència de malla.} Es calcula un indicador $f$ ($z_{\mathrm{pou}}$, $\delta(\Lmot)$ o $\Tcu(\Lmot)$) amb tres malles de pas $h$, $h/2$, $h/4$ i valors $f_1,f_2,f_3$. Si l'error escala com $Ch^p$, aleshores $(f_2-f_1)/(f_3-f_2)=2^p$, d'on l'ordre observat és $p=\log_2\!\big[(f_2-f_1)/(f_3-f_2)\big]$, que ha de coincidir amb l'esperat (1 en $z$, 2 en $\eta$). L'extrapolació $f_\infty\approx f_3+(f_3-f_2)/(2^p-1)$ estima l'error de la malla més fina.
+		\item \textbf{Casos límit.} $\rho_s=\rho_l\Rightarrow R\equiv R_0$ i $R_a=0$; $L_f\to0$ (desapareix el canvi de fase); $v_z\to0$ (cal $\mathrm{Pe}_L$ petit, el model reduït deixa de ser vàlid); $h_c\to\infty$ i $R_a\to0$ (el motlle imposa $\Tcu\to\Tmot$).
+		\item \textbf{Comparació amb l'esquema base.} En un cas on es compleix $\Delta r\gtrsim4\alpha/v_z$ (secció~\ref{sec:analisi}; per exemple $N_r=10$ i $\Delta z=3$--$6$\,mm al cas de V1) l'esquema base i l'esquema recomanat han de coincidir. \emph{Finalitat:} confirmar que la substitució no ha canviat la solució, només la robustesa.
+		\item \textbf{Sensibilitat a $\Delta T_{\mathrm{reg}}$.} Variar l'interval mínim entre 0,5 i 10\,K. El gruix de crosta definit a $f_s=\tfrac12$ canvia menys d'un 4\,\% (de 3,95 a 3,80\,mm, secció~\ref{sec:resprot}); definit a $T=T_s$ passaria de 3,8 a 0\,mm, i per això no s'utilitza.
+	\end{enumerate}
+	
+	\subsection{Resultats de la verificació numèrica}\label{sec:resprot}
+	L'esquema de les seccions~\ref{sec:rec}--\ref{sec:algo} (volums finits en $\eta$, Euler implícit en $z$, entalpia, Newton amb jacobià tridiagonal, cerca lineal, punt fix per a $R$) s'ha implementat en MATLAB (paquet de scripts que s'adjunta: \texttt{casting\_solver}, \texttt{run\_verificacio}, \texttt{run\_referencia} i \texttt{run\_sensibilitat}) i, de manera independent, en Python; les dues implementacions donen els mateixos resultats amb la precisió indicada. Els paràmetres són els orientatius de l'annex~\ref{ann:props}; no són dades de planta.
+	
+	\paragraph{V1: conducció pura.} Propietats constants, $L_f=0$, $\rho_s=\rho_l$, $R_0=40$\,mm, $v_z=50$\,mm/s, $N_r=100$, superfície a $T_w$ imposada amb un coeficient $h=10^{9}\,\mathrm{W/(m^2K)}$. Error màxim respecte de la sèrie de Bessel per a $0{,}05\le\mathrm{Fo}\le0{,}4$:
+	\begin{center}\small
+		\begin{tabular}{lccc}
+			\toprule
+			$N_z$ (passos axials) & 200 & 400 & 800\\
+			\midrule
+			Error màxim en $\theta$ & $6{,}3\times10^{-3}$ & $3{,}2\times10^{-3}$ & $1{,}6\times10^{-3}$\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	L'error es divideix per dos en dividir el pas: convergència d'ordre 1 en $z$, com prediu l'Euler implícit.
+	
+	\paragraph{V2: solidificació tipus Stefan.} $T_0=T_l$, $\rho_s=\rho_l$, $k_s=k_l$, $T_w=T_l-100$\,K ($\mathrm{Ste}_s=0{,}243$, $\lambda=0{,}335$), $\Delta T_{\mathrm{reg}}=1$\,K, radi $R_0=1$\,m (perquè la curvatura sigui negligible). Gruix de crosta numèric (posició de $f_l=\tfrac12$) respecte de la solució de Neumann (annex~\ref{ann:ref}):
+	\begin{center}\small
+		\begin{tabular}{lccc}
+			\toprule
+			Malla ($N_r$, $N_z$) & Error a $t=2{,}5$\,s & a $5$\,s & a $10$\,s\\
+			\midrule
+			$1000,\ 100$ & $+2{,}6\,\%$ & $+3{,}4\,\%$ & $+2{,}4\,\%$\\
+			$2000,\ 200$ & $+2{,}3\,\%$ & $+0{,}6\,\%$ & $+0{,}5\,\%$\\
+			$4000,\ 400$ & $+0{,}4\,\%$ & $+0{,}2\,\%$ & $+0{,}2\,\%$\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	L'error tendeix a zero en refinar, i el tractament entàlpic de la calor latent reprodueix el creixement de la crosta.
+	
+	\paragraph{V3: model complet i balanç d'energia.} Barra de $R_0=40$\,mm, $v_z=50$\,mm/s, $T_0=1150\,^\circ$C, $N_r=100$; Zona~1 de 0,8\,m ($h_c=2000$, $k_a=0{,}07$, $\varepsilon_{cu}=0{,}5$, $\varepsilon_{\mathrm{motlle}}=0{,}8$, $\Tmot=200\,^\circ$C) i Zona~2 amb esprai ($A=1000$, $n=0{,}6$, $W=10$\,L/(m$^2$s)) entre 0,8 i 3,3\,m, fins a $L_{\mathrm{total}}=6$\,m. El balanç global $\dot m[\bar h(0)-\bar h(z)]$ \emph{versus} $\int\qext\,2\pi R\,\rd z$ dóna:
+	\begin{center}\small
+		\begin{tabular}{lccc}
+			\toprule
+			$N_z$ & 600 & 1200 & 2400\\
+			\midrule
+			Error del balanç a $z=6$\,m & $-1{,}32\,\%$ & $-1{,}23\,\%$ & $-1{,}16\,\%$\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	L'error s'estabilitza al voltant de l'1,2\,\% en refinar el pas: no és error de discretització sinó el de la hipòtesi de continuïtat de la limitació~\ref{nota:lim}(i) (al llarg de la línia oscil·la entre $0{,}9$ i $2{,}2\,\%$, màxim a la zona de solidificació). A més, el radi final coincideix amb $R_{\min}=R_0\sqrt{\rho_l/\rho_s}=39{,}153$\,mm (conservació de la massa), la solidificació completa a l'eix s'assoleix a $z_S\approx1{,}58$\,m, i l'air gap arriba a $0{,}85$\,mm. L'esquema és, doncs, estable, convergent i consistent amb el balanç d'energia dins de la precisió del model.
+	
+	\paragraph{Sensibilitat dels resultats.} Amb la mateixa implementació, el gruix de crosta a la sortida del motlle (a $f_s=\tfrac12$) i la calor extreta al motlle són:
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+Cas & Crosta [mm] & $\dot Q_{\mathrm{motlle}}$ [kW]\\
+\midrule
+Referència ($h_c=2000$, $v_z=50$\,mm/s) & 3,88 & 145,6\\
+$h_c=500$ & 1,61 & 96,4\\
+$h_c=10000$ & 4,64 & 161,1\\
+Sense air gap (només $h_c$) & 14,70 & 354,6\\
+$v_z=30$\,mm/s & 6,03 & 117,0\\
+$v_z=80$\,mm/s & 2,56 & 179,6\\
+\bottomrule
+\end{tabular}
+\end{center}
+El resultat principal depèn sobretot del model de contacte i d'air gap (un factor 9 entre extrems), més que de $v_z$ (un factor 2,4 entre 30 i 80\,mm/s), i gairebé gens de la malla (3,871 a 3,880\,mm amb $N_r=50$--$200$). Els esprais només canvien el final del pou: $z_S=2{,}02$, $1{,}58$ i $1{,}42$\,m per a $A=500$, $1000$ i $1500$. La calor extreta al motlle és un observable mesurable a planta (cabal i increment de temperatura de l'aigua del motlle) que discrimina entre aquests models, de manera que és la primera dada que cal obtenir per calibrar $h_c$.
+
+\subsection{Efecte de la conducció axial}\label{sec:axial}
+	Fins ara s'ha resolt la forma reduïda~\eqref{eq:reduida}, que negligeix $\partial_z(k\,\partial_zT)$. Aquesta subsecció comprova numèricament que això és acceptable, resolent l'equació \emph{completa}~\eqref{eq:general} i comparant-la amb la reduïda.
+	
+	\paragraph{Mètode.} L'equació completa és el·líptica, de manera que no es pot resoldre marxant en $z$: s'ha de resoldre de cop com un sistema acoblat sobre tota la malla $(\eta,z)$. S'ha usat la mateixa discretització que al solucionador reduït (volums finits en $\eta=r/R(z)$, entalpia, mateixes propietats, zona pastosa i contorns). El terme axial s'escriu en forma conservativa en $(\eta,z)$, amb els termes creuats deguts a $R'(z)$ (amb $g=R'/R$):
+	\begin{equation}\label{eq:div2d}
+		\nabla\!\cdot\!(k\nabla T)=\frac{1}{R^2\eta}\Big\{\partial_\eta\!\big[R^2\eta\,k\big((\tfrac{1}{R^2}+\eta^2g^2)T_\eta-\eta g\,T_z\big)\big]+\partial_z\!\big[R^2\eta\,k\,(T_z-\eta g\,T_\eta)\big]\Big\},
+	\end{equation}
+	on el terme $(1/R^2)T_\eta$ és exactament el terme radial del model reduït. Les condicions són $T(r,0)=T_0$, simetria a l'eix, el mateix flux de contorn $\qext$ a $\eta=1$ i flux axial nul a $z=\Ltot$. Es resol amb Newton global (jacobià esparsa calculat per diferències finites amb coloració, comprovat contra el jacobià calculat per força bruta), amb cerca lineal i continuació en el factor del terme axial de 0 a 1. Per poder comparar, $R(z)$ i $\Tmot$ es fixen als valors del model reduït, de manera que només canvia la física de la conducció axial. Amb el terme axial desactivat i Euler implícit, el codi reprodueix el solucionador reduït amb una diferència màxima de $4\times10^{-5}$\,K.
+	
+	Hi ha dues precisions numèriques. (i) L'Euler implícit en $z$ introdueix una difusió axial numèrica $\rho\,c\,v_z\,\Delta z/2$, comparable a la conductivitat real $k$ (uns $520\,\mathrm{W/(m\,K)}$ amb $\Delta z=5$\,mm), de manera que només són fiables les \emph{diferències} entre el model complet i el reduït amb la mateixa malla; per això s'ha afegit també un esquema BDF2, de difusió numèrica $O(\Delta z^2)$. (ii) Els colzes de $f_l(T)$ a $T_s$ i $T_l$ s'arrodoneixen ($C^1$) en $\pm0{,}05$\,K, davant d'una zona pastosa de 2\,K, tant al model reduït com al complet: sense això, el Newton 2D no convergeix, perquè el nucli del pou queda a $T\approx T_l-10^{-3}$\,K durant metres. Les diferències complet $-$ reduït no depenen d'aquest arrodoniment (taula~\ref{tab:axmalla} i text).
+	
+	\paragraph{Verificació amb una solució analítica.} Amb propietats constants, $R$ fix i temperatura superficial $T_w$, l'equació completa té la solució exacta $T-T_w=A\,J_0(\lambda\eta)\,e^{-\mu z}$ amb $J_0(\lambda)=0$, on $\mu$ és l'arrel positiva de $k\mu^2+\rho c v_z\mu-k\lambda^2/R^2=0$. Substituint la solució a l'equació completa es comprova directament: $-\rho c v_z\mu=k(\mu^2-\lambda^2/R^2)$. L'equació reduïda dóna $\mu_0=k\lambda^2/(\rho c v_zR^2)$. Amb $v_z=0{,}05$\,m/s i $R=40$\,mm, $\mu_0=5{,}7139\,\mathrm{m^{-1}}$ i $\mu=5{,}6632\,\mathrm{m^{-1}}$, és a dir, $\mu-\mu_0=-0{,}0507\,\mathrm{m^{-1}}$ ($-0{,}89\,\%$). El solucionador complet ha de reproduir aquest desplaçament:
+	\begin{table}[H]
+		\centering\small
+		\begin{tabular}{lcccc}
+			\toprule
+			Esquema & $\Delta z$ [mm] & $\Delta\mu$ numèric [m$^{-1}$] & error de $\Delta\mu$\\
+			\midrule
+			Euler impl. & 4 & $-0{,}04849$ & $-4{,}4\,\%$\\
+			Euler impl. & 1 & $-0{,}05013$ & $-1{,}1\,\%$\\
+			Euler impl. & 0,25 & $-0{,}05055$ & $-0{,}29\,\%$\\
+			BDF2 & 4 & $-0{,}05074$ & $+0{,}08\,\%$\\
+			BDF2 & 0,25 & $-0{,}05070$ & $-0{,}01\,\%$\\
+			\midrule
+			\multicolumn{2}{l}{Valor analític} & $-0{,}05070$ & --\\
+			\bottomrule
+		\end{tabular}
+		\caption{Desplaçament $\Delta\mu=\mu-\mu_0$ de la taxa de decaïment: solució numèrica del model complet menys la del reduït, davant del valor exacte ($N_r=100$). Euler implícit és d'ordre~1 i BDF2 d'ordre~2.}\label{tab:axana}
+	\end{table}
+	L'error absolut de $\mu$ amb Euler implícit i $\Delta z=4$\,mm és d'un $1{,}1\,\%$, més gran que l'efecte axial ($0{,}89\,\%$), però el \emph{desplaçament} $\Delta\mu$ es reprodueix amb un error de pocs per cent perquè la difusió numèrica es cancel·la en la diferència. Això confirma que la comparació complet $-$ reduït a la mateixa malla és fiable. Amb BDF2 l'error és $\lesssim0{,}1\,\%$ i no depèn de $N_r$ (50 o 200).
+	
+	\paragraph{Comparació al cas físic.} La taula~\ref{tab:axcomp} compara els indicadors de la secció~\ref{sec:post} amb la forma reduïda i amb la completa ($N_r=100$, $N_z=1200$, $z_{\mathrm{end}}=120\,v_z$), per a diverses velocitats d'extracció. Es dóna el nombre de Péclet radial $\mathrm{Pe}_R=v_zR_0/\alpha$, que és el que governa la prova analítica, i el $\mathrm{Pe}_L$ amb $L=z_{\mathrm{end}}$.
+	\begin{table}[H]
+		\centering\small
+		\begin{tabular}{rrrccc}
+			\toprule
+			$v_z$ [mm/s] & $\mathrm{Pe}_L$ & $\mathrm{Pe}_R$ & Crosta [\%] & $z_S$ [mm] & $\dot Q_{\mathrm{motlle}}$ [\%]\\
+			\midrule
+			50 & 3795 & 25 & $-0{,}31$ & $-1{,}8$ & $+0{,}01$\\
+			20 & 607 & 10 & $-1{,}36$ & $-3{,}7$ & $+0{,}04$\\
+			10 & 152 & 5 & $-1{,}79$ & $-7{,}0$ & $+0{,}10$\\
+			\bottomrule
+		\end{tabular}
+		\caption{Diferència complet $-$ reduït (Euler implícit): gruix de crosta a la sortida del motlle (en \%), profunditat del pou $z_S$ (en mm; $-0{,}1\,\%$, $-0{,}3\,\%$ i $-0{,}8\,\%$ respectivament) i calor extreta al motlle (en \%). Amb BDF2: crosta $-0{,}39\,\%$ i $-1{,}52\,\%$ a $v_z=50$ i 20\,mm/s.}\label{tab:axcomp}
+	\end{table}
+	A la velocitat de referència (50\,mm/s), la conducció axial canvia la crosta un $0{,}3$--$0{,}4\,\%$ (el valor convergit amb la malla és $-0{,}44\,\%$, uns $-0{,}017$\,mm), la profunditat del pou menys d'1,5\,mm i la calor del motlle un $0{,}01\,\%$. Aquests valors són molt inferiors a la incertesa dels paràmetres a calibrar ($h_c$, $A$ de Nozaki) i a les diferències de la secció anterior. L'efecte creix en reduir $\mathrm{Pe}_R$, com a la prova analítica ($\propto1/\mathrm{Pe}_R^2$), però fins a $v_z=10$\,mm/s continua sent inferior a l'$1{,}8\,\%$ en la crosta i a l'$0{,}8\,\%$ en el pou. \textbf{Per al cas de referència, negligir $\partial_z(k\partial_zT)$ és acceptable}, i ho continua sent per als indicadors integrals fins a $v_z\approx10$\,mm/s. A $v_z=5$\,mm/s, $z_{\mathrm{end}}=0{,}6$\,m és inferior a $\Lmot$ i no hi ha crosta a la sortida del motlle ni $z_S$ (només $\dot Q_{\mathrm{motlle}}$, que canvia un $0{,}4\,\%$).
+	\begin{table}[H]
+		\centering\small
+		\begin{tabular}{lcccc}
+			\toprule
+			Malla $N_r\times N_z$ & $\Delta$crosta [mm] & $\Delta z_S$ [mm] & $\Delta\dot Q$ [kW] & $\max|\Delta T|$ [K] (a l'eix)\\
+			\midrule
+			$50\times600$ & $-0{,}0122$ & $-0{,}08$ & $+0{,}009$ & 11,5\\
+			$100\times1200$ & $-0{,}0155$ & $-0{,}63$ & $+0{,}012$ & 19,9\\
+			$200\times2400$ & $-0{,}0176$ & $-0{,}42$ & $+0{,}014$ & 33,5\\
+			$100\times4800$ & $-0{,}0166$ & $-1{,}28$ & $+0{,}016$ & 39,9\\
+			\bottomrule
+		\end{tabular}
+		\caption{Convergència de malla de la diferència complet $-$ reduït (cas de referència, BDF2).}\label{tab:axmalla}
+	\end{table}
+	La taula~\ref{tab:axmalla} mostra que $\Delta$crosta i $\Delta\dot Q$ convergeixen, que $\Delta z_S$ és d'1\,mm o menys i oscil·la al nivell de $\Delta z$ (la diferència és sub-cel·la i no està resolta), i que $\max|\Delta T|$ \emph{no convergeix}: creix en refinar la malla.
+	
+	\paragraph{On sí hi ha diferències grans (i per què no són un resultat).} Les temperatures puntuals difereixen molt en tres llocs singulars: (a)~a l'eix, al tancament del pou ($z_S$), on $T$ cau uns 50\,K en pocs mil·límetres; (b)~a la superfície, al salt motlle/esprai ($z=\Lmot$), on la condició de contorn és discontínua; i (c)~al cantó d'entrada ($z\to0$, $r=R$), sobretot a velocitat baixa. Aquestes diferències són el producte d'un desplaçament sub-mil·limètric d'un front abrupte per un pendent que s'aguditza amb la malla; per això creixen en refinar i \emph{no} es poden donar com a resultat validat. El model complet suavitza el salt de contorn en una longitud $\sim k/(\rho c v_z)$, cosa que el reduït no pot fer.
+	
+	\paragraph{Limitacions d'aquesta comprovació.} (i) $R(z)$ i $\Tmot$ són els del model reduït (no hi ha punt fix amb el model complet). (ii) L'entrada $T=T_0$ uniforme a $z=0$ i el flux axial nul a $z_{\mathrm{end}}$ són condicions idealitzades; a velocitat baixa ($\mathrm{Pe}_R\approx2{,}5$) el resultat prop de l'entrada en depèn (menisc, bufador). (iii) A $v_z\le10$\,mm/s el Newton 2D amb BDF2 no convergeix, perquè el tancament del pou és gairebé discontinu en $z$ i BDF2 no és monòton; per això l'esquema principal és Euler implícit, que a la malla de referència subestima l'efecte axial entre un 10 i un 25\,\% (sense canviar cap conclusió). (iv) L'arrodoniment de $0{,}05$\,K dels colzes de $f_l$ és necessari per a la convergència.
+	
+	\subsection{Validació amb dades de planta}
+	Comparar amb mesures de planta: (i) temperatura de la barra a la sortida del motlle i a punts de la Zona~2; (ii) balanç d'aigua de refrigeració del motlle, $\int\qext\,2\pi R\,\rd z$ \emph{versus} $\dot m_wc_w\Delta T_w$; (iii) gruix de crosta (si hi ha mostres d'un \emph{breakout} o talls metal·logràfics); (iv) longitud observada del pou. Es calibren els paràmetres més incerts: $A$, $n$ (esprais), $h_c$ (contacte), $\varepsilon_{cu}$ (estat superficial), $k_a$ (aire a l'air gap). Un cop calibrats, es valida amb un conjunt de dades \emph{no usat} en la calibració.
+	
+	%=====================================================================
+	\section{Postprocessat i indicadors d'enginyeria}\label{sec:post}
+	%=====================================================================
+	\begin{finalitat}
+		El camp $T(r,z)$ és una dada massa gran per ser útil directament. Aquests indicadors el resumeixen en magnituds que responen les preguntes Q1--Q5 de la secció~\ref{sec:global}.
+	\end{finalitat}
+	\begin{itemize}[leftmargin=1.5em]
+		\item \textbf{Pou líquid:} $z_L=\min\{z:\,T(0,z)\le T_l\}$ (inici de la solidificació a l'eix) i $z_S=\min\{z:\,T(0,z)\le T_s\}$ (solidificació completa). La profunditat metal·lúrgica del pou és $z_S$. Les isotermes $T=T_l$ i $T=T_s$ en el pla $(r,z)$ delimiten el pou i la zona pastosa.
+		\item \textbf{Gruix de crosta:} $\delta(z)=R(z)-r_S(z)$, on $r_S(z)$ és el radi on la fracció de sòlid val $f_s=\tfrac12$, és a dir, $T=T_l-\Delta T_{\mathrm{reg}}/2$. No es defineix a $T=T_s$: en coure pur la superfície queda just per sobre del sòlidus i l'indicador depèn massa de $\Delta T_{\mathrm{reg}}$ (secció~\ref{sec:resprot}).
+		\item \textbf{Air gap:} $R_a(z)=R_0-R(z)$ (recordant que és una cota superior, nota~\ref{nota:lim}).
+		\item \textbf{Calor extreta al motlle:} $Q_{\mathrm{motlle}}=\int_0^{\Lmot}\qext\,2\pi R\,\rd z$; és comparable amb el balanç d'aigua mesurat a planta.
+		\item \textbf{Indicador de \emph{breakout}:} $\delta(\Lmot)/R(\Lmot)$ davant d'un valor mínim calibrat amb dades de planta; la comprovació de coherència és $\delta(\Lmot)\propto v_z^{-1/2}$.
+		\item \textbf{Perfil superficial:} $\Tcu(z)$ i $\qext(z)$ per veure on se situen els salts (sortida del motlle, esprais).
+	\end{itemize}
+	
+	%=====================================================================
+	\section{Limitacions i línies d'ampliació}\label{sec:ampl}
+	%=====================================================================
+	El model és vàlid dins de les hipòtesis de la secció~\ref{sec:hipotesis}. Les ampliacions següents suprimeixen les seves limitacions principals; cadascuna es pot afegir sense canviar l'estructura del mètode numèric.
+	\begin{itemize}[leftmargin=1.5em]
+		\item \textbf{Conducció axial completa:} ja s'ha implementat com a comprovació (secció~\ref{sec:axial}). Queda per fer el punt fix de $R(z)$ i $\Tmot$ amb el model complet i unes condicions d'entrada més realistes (menisc), que importen a velocitats baixes.
+		\item \textbf{Radi a partir de la contracció de la crosta} (limitació (ii), nota~\ref{nota:lim}): calcular $\bar\rho$ només sobre la part sòlida i pastosa, perquè el nucli líquid pot ser realimentat des de dalt.
+		\item \textbf{Continuïtat local} (limitació (i)): eliminar l'error d'inconsistència a l'advecció (mesurat a la secció~\ref{sec:resprot}: $1$--$2\,\%$ del balanç d'energia, per sota de la cota $\Delta\rho/\rho\approx4\,\%$). La via neta és una coordenada de \emph{massa} $\xi(r,z)=\int_0^r\rho\,r^{\prime}\rd r^{\prime}\big/\int_0^R\rho\,r^{\prime}\rd r^{\prime}\in[0,1]$: en ella el flux màssic per unitat de $\xi$ és constant, l'advecció és exactament $\dot m\,\partial_zh|_\xi$, desapareix el terme de deriva i el balanç d'energia es tanca exactament.
+		\item \textbf{Contracció del sòlid} amb $\rho_s(T)$ de~\eqref{eq:rhosT} al llarg de tota la Zona~2.
+		\item \textbf{Convecció al pou líquid} (hipòtesi~\ref{hip:conv}): substituir $k_l$ per una conductivitat efectiva $k_{\mathrm{eff}}>k_l$ que representi la convecció natural o turbulenta.
+		\item \textbf{Propietats dependents de la temperatura:} $k(T)$, $C_p(T)$, $\varepsilon(T)$, $k_a(T)$.
+		\item \textbf{Tensions mecano-tèrmiques:} a partir de $T(r,z)$, la deformació tèrmica $\epsilon_{\mathrm{th}}=\alpha_L\,(T-T_{\mathrm{ref}})$ i l'elasticitat de la crosta permeten avaluar el risc de fissuració en calent.
+		\item \textbf{Règim transitori} (arrencada i canvis de $v_z$): afegir el terme $\rho\,\partial_th$ a l'equació d'energia.
+	\end{itemize}
+	
+	%=====================================================================
+	\section{Conclusions}\label{sec:concl}
+	%=====================================================================
+	\paragraph{El model.} S'ha construït i deduït, a partir de la conservació de la massa i de l'energia, un model axisimètric estacionari de la colada contínua de coure que acobla (i) la conducció amb advecció i calor latent (mètode de l'entalpia amb zona pastosa), (ii) el radi de la barra $R(z)$ i l'\emph{air gap} derivats de la contracció per solidificació, i (iii) els contorns no lineals del motlle (contacte, conducció i radiació a l'air gap) i de l'espraiat (correlació de Nozaki, radiació i convecció natural). L'esquema numèric inicial (explícit) és inestable amb les mides de malla raonables ($\Gamma+\mathrm{Fo}_r\lesssim\tfrac12$); s'ha substituït per un esquema de volums finits implícit, conservatiu i resolt amb Newton.
+	
+	\paragraph{Verificació.} El codi reprodueix les solucions de referència: l'error respecte de la sèrie de Bessel (V1) es divideix per $2$ en doblar $N_z$ (de $6{,}3\times10^{-3}$ a $1{,}6\times10^{-3}$), i respecte de la solució de Neumann (V2) baixa per sota del $0{,}5\,\%$ amb la malla fina. En el cas de referència, el gruix de crosta varia només de $3{,}871$ a $3{,}880$\,mm en passar de $N_r=50$ a $200$. El balanç global d'energia es tanca amb un error d'aproximadament $1{,}2\,\%$, que no prové de la discretització sinó de la inconsistència de continuïtat del model (limitació~(i)).
+	
+	\paragraph{Resultats principals (cas de referència).} A la sortida del motlle la crosta fa $3{,}9$\,mm (definida a $f_s=\tfrac12$), l'air gap és de $0{,}16$\,mm, i la calor extreta al motlle és $\dot Q_{\mathrm{motlle}}\approx146$\,kW. El pou líquid acaba a $z_S\approx1{,}58$\,m, dins del tram d'esprais.
+	
+	\paragraph{Conducció axial.} La forma reduïda negligeix la conducció axial. S'ha comprovat resolent l'equació completa en 2D (secció~\ref{sec:axial}), verificada amb una solució analítica (error del desplaçament de la taxa de decaïment $\lesssim0{,}1\,\%$ amb BDF2). A la velocitat de referència la crosta canvia un $-0{,}3$--$-0{,}4\,\%$, la profunditat del pou menys d'1,5\,mm i la calor del motlle un $0{,}01\,\%$; fins a $v_z\approx10$\,mm/s els indicadors integrals canvien menys de l'$1{,}8\,\%$. Les temperatures puntuals sí que difereixen molt en tres llocs singulars (tancament del pou, salt motlle/esprai i entrada), però aquestes diferències no convergeixen amb la malla i no es presenten com a resultat.
+	
+	\paragraph{Què mana en el resultat.} El gruix de crosta a la sortida del motlle depèn sobretot del model de contacte i d'air gap: va d'$1{,}6$ a $4{,}6$\,mm quan $h_c$ passa de $500$ a $10\,000\,\mathrm{W/(m^2K)}$, i arriba a $14{,}7$\,mm si es negligeix l'air gap. Com que el radi s'obté de la contracció global, l'air gap calculat és una cota superior; per tant la crosta real ha de quedar \emph{dins d'un interval} $\approx3{,}9$--$14{,}7$\,mm, no en un valor puntual. La velocitat d'extracció hi influeix en la direcció esperada ($\delta\propto v_z^{-1/2}$, de $6{,}0$ a $2{,}6$\,mm per a $v_z=30$--$80$\,mm/s) i els esprais només desplacen l'extrem del pou ($z_S=2{,}02$, $1{,}58$ i $1{,}42$\,m per a $A=500$, $1000$ i $1500$).
+	
+	\paragraph{Limitacions i pas següent.} Les propietats de l'annex~\ref{ann:props} són orientatives i els contorns no s'han calibrat amb dades de planta. La mesura que més redueix la incertesa és el balanç d'aigua del motlle ($\dot Q_{\mathrm{motlle}}=\dot m_wc_w\Delta T_w$), perquè discrimina directament entre els models de contacte; amb ella es calibra $h_c$ i, a continuació, es valida amb temperatures i longitud de pou mesurades (secció~\ref{sec:vv}). Les ampliacions de la secció~\ref{sec:ampl} suprimeixen les limitacions restants sense canviar l'estructura del mètode.
+	
+	\paragraph{Base metodològica.} El mètode de l'entalpia en malla fixa per a canvi de fase amb zona pastosa segueix Voller i Prakash~\cite{voller}; la discretització per volums finits segueix Patankar~\cite{patankar}; les solucions de referència de l'annex~\ref{ann:ref} són les de Carslaw i Jaeger~\cite{carslaw}; els intercanvis per radiació i convecció natural es basen en Incropera et~al.~\cite{incropera}; i els valors de les propietats del coure s'han de contrastar amb Mills~\cite{mills}.
+	
+	%=====================================================================
+	\clearpage
+	\appendix
+	\section{Taula de propietats de referència (valors orientatius)}\label{ann:props}
+	%=====================================================================
+	Els valors següents són \emph{ordres de magnitud} habituals per al coure; s'han de substituir per dades amb font citada (p.\,ex.\ Mills~\cite{mills}, \emph{Recommended Values of Thermophysical Properties for Selected Commercial Alloys}) o del proveïdor del material.
+	\begin{center}
+		\begin{tabular}{lcc}
+			\toprule
+			Magnitud & Valor orientatiu & Unitat\\
+			\midrule
+			$\rho_l$ & $\approx8000$ & kg/m$^3$\\
+			$\rho_s$ (a $T_s$) & $\approx8300$--$8400$ & kg/m$^3$\\
+			$k_l$ & $\approx165$ & W/(m$\cdot$K)\\
+			$k_s$ & $\approx320$--$340$ & W/(m$\cdot$K)\\
+			$C_{p,l},\ C_{p,s}$ & $\approx500$ & J/(kg$\cdot$K)\\
+			$L_f$ & $\approx2{,}05\times10^{5}$ & J/kg\\
+			$T_l$ & $1085$ & $^\circ$C\\
+			$T_s$ & paràmetre (p.\,ex.\ $1065$ per a Cu--O eutèctic; $T_l-\Delta T_{\mathrm{reg}}$ per a Cu pur) & $^\circ$C\\
+			$\alpha_L$ (sòlid) & $\approx17$--$20\times10^{-6}$ & K$^{-1}$\\
+			$\varepsilon_{cu}$ & depèn de l'oxidació superficial & --\\
+			$k_a$ & depèn de la temperatura de l'aire a l'air gap & W/(m$\cdot$K)\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	
+	%=====================================================================
+	\section{Càlculs d'ordre de magnitud}\label{ann:odm}
+	%=====================================================================
+	Amb els valors orientatius de l'annex~\ref{ann:props} i les velocitats i longituds indicades (\emph{no són dades de planta}):
+	\begin{center}
+		\begin{tabular}{p{6.2cm}p{5.2cm}p{3cm}}
+			\toprule
+			\textbf{Magnitud} & \textbf{Expressió} & \textbf{Valor}\\
+			\midrule
+			$\alpha_s=k_s/(\rho_sC_{p,s})$ & $330/(8350\cdot495)$ & $\approx8\times10^{-5}\,\mathrm{m^2/s}$\\
+			$\beta=\alpha_s/v_z$, $v_z=0{,}1$\,m/s & $8\times10^{-5}/0{,}1$ & $\approx0{,}8$\,mm\\
+			$\mathrm{Pe}_L$, $L=5$\,m & $v_zL/\alpha_s$ & $\approx6\times10^{3}$\\
+			$\Delta r_{\min}$ de l'esquema base & $4\beta$ & $\approx3{,}2$\,mm\\
+			Radiació $\sigma T^4$ a $T=1000\,^\circ$C & $5{,}67\times10^{-8}\cdot1273^4$ & $\approx1{,}5\times10^{5}\,\mathrm{W/m^2}$\\
+			Conductància de l'air gap, $R_a=1$\,mm & $k_a/R_a$, $k_a\approx0{,}07$ & $\approx70\,\mathrm{W/(m^2K)}$\\
+			Escala del pou (sense latent), $R_0=20$\,mm & $0{,}2\,v_zR_0^2/\alpha_s$ & $\approx0{,}1$\,m\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	
+	%=====================================================================
+	\section{Solucions de referència: deduccions}\label{ann:ref}
+	%=====================================================================
+	Les dues solucions següents s'utilitzen per verificar el codi (proves V1 i V2 de la secció~\ref{sec:vv}). Es dedueixen aquí a partir de l'equació de la calor, sense suposar cap resultat.
+	
+	\subsection{Cilindre amb temperatura superficial constant: sèrie de Bessel}
+	Amb propietats constants i sense canvi de fase, l'equació reduïda~\eqref{eq:reduida} és l'equació de la calor transitòria $\partial_tT=\alpha\,\frac1r\partial_r(r\,\partial_rT)$ amb $t=z/v_z$. Amb les variables adimensionals $\theta=(T-T_w)/(T_0-T_w)$, $\eta=r/R_0$ i $\mathrm{Fo}=\alpha t/R_0^2$, el problema és
+	\begin{equation*}
+		\pd\theta{\mathrm{Fo}}=\frac1\eta\pd{}{\eta}\!\left(\eta\pd\theta\eta\right),\qquad\theta(\eta,0)=1,\quad\theta(1,\mathrm{Fo})=0,\quad\theta\ \text{fitada a }\eta=0 .
+	\end{equation*}
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item \textbf{Separació de variables.} Es busca $\theta=\Phi(\eta)\,G(\mathrm{Fo})$. Substituint i dividint per $\Phi G$: $G^{\prime}/G=(\eta\Phi^{\prime})^{\prime}/(\eta\Phi)$. Un costat només depèn de $\mathrm{Fo}$ i l'altre només de $\eta$, de manera que tots dos són una constant, que s'escriu $-\lambda^2$ (si fos positiva, $\theta$ creixeria sense límit en el temps, físicament impossible). Així,
+		\begin{equation*}
+			G=e^{-\lambda^2\mathrm{Fo}},\qquad(\eta\Phi^{\prime})^{\prime}+\lambda^2\eta\,\Phi=0\ \Longleftrightarrow\ \Phi^{\prime\prime}+\frac{\Phi^{\prime}}{\eta}+\lambda^2\Phi=0 .
+		\end{equation*}
+		\item \textbf{Equació de Bessel.} L'última equació és l'equació de Bessel d'ordre zero. La seva solució fitada a $\eta=0$ és $\Phi=J_0(\lambda\eta)$, amb $J_0(x)=\sum_{m\ge0}\dfrac{(-1)^m}{(m!)^2}\left(\dfrac x2\right)^{2m}$ (l'altra solució independent, $Y_0$, divergeix a $\eta=0$ i es descarta).
+		\item \textbf{Condició superficial.} $\Phi(1)=0$ exigeix $J_0(\lambda)=0$: hi ha una successió infinita d'arrels $\lambda_n$ ($2{,}405;\ 5{,}520;\ 8{,}654;\dots$). Per superposició,
+		\begin{equation*}
+			\theta=\sum_{n=1}^{\infty}C_n\,J_0(\lambda_n\eta)\,e^{-\lambda_n^2\mathrm{Fo}},\qquad\text{amb}\quad1=\sum_nC_n\,J_0(\lambda_n\eta)\ \ (\text{condició inicial}).
+		\end{equation*}
+		\item \textbf{Ortogonalitat.} Siguin $\Phi_n=J_0(\lambda_n\eta)$ i $\Phi_m$. De $(\eta\Phi_n^{\prime})^{\prime}=-\lambda_n^2\eta\Phi_n$ i l'equivalent per a $m$, multiplicant per $\Phi_m$ i $\Phi_n$, restant i integrant de 0 a 1:
+		\begin{equation*}
+			(\lambda_n^2-\lambda_m^2)\int_0^1\eta\,\Phi_n\Phi_m\,\rd\eta=\Big[\eta\,(\Phi_n^{\prime}\Phi_m-\Phi_n\Phi_m^{\prime})\Big]_0^1=0,
+		\end{equation*}
+		perquè $\Phi(1)=0$ i el factor $\eta$ s'anul·la a 0. Per tant, $\int_0^1\eta\,\Phi_n\Phi_m\,\rd\eta=0$ si $n\ne m$.
+		\item \textbf{Normalització.} Multiplicant $(\eta\Phi^{\prime})^{\prime}=-\lambda^2\eta\Phi$ per $2\eta\Phi^{\prime}$ s'obté $\frac{\rd}{\rd\eta}(\eta\Phi^{\prime})^2=-\lambda^2\eta^2\,\frac{\rd}{\rd\eta}(\Phi^2)$. Integrant de 0 a 1 i integrant per parts el segon membre, amb $\Phi(1)=0$: $\Phi^{\prime}(1)^2=2\lambda^2\int_0^1\eta\,\Phi^2\,\rd\eta$. Com que $\Phi=J_0(\lambda\eta)$ i $J_0^{\prime}=-J_1$, $\Phi^{\prime}(1)=-\lambda J_1(\lambda)$ i
+		\begin{equation*}
+			\int_0^1\eta\,J_0(\lambda_n\eta)^2\,\rd\eta=\frac{J_1(\lambda_n)^2}2 .
+		\end{equation*}
+		\item \textbf{Integral de la condició inicial.} Derivant terme a terme la sèrie de $xJ_1(x)$ es troba
+		\begin{equation*}
+			xJ_1(x)=\sum_{m\ge0}\frac{(-1)^m\,x^{2m+2}}{2^{2m+1}\,m!\,(m+1)!}\ \Longrightarrow\ \frac{\rd}{\rd x}\big[xJ_1(x)\big]=xJ_0(x).
+		\end{equation*}
+		Amb $x=\lambda\eta$:
+		\begin{equation*}
+			\int_0^1\eta\,J_0(\lambda\eta)\,\rd\eta=\frac{J_1(\lambda)}{\lambda}.
+		\end{equation*}
+		\item \textbf{Coeficients.} Multiplicant la condició inicial per $\eta J_0(\lambda_m\eta)$ i integrant, només sobreviu el terme $n=m$: $C_m\,J_1(\lambda_m)^2/2=J_1(\lambda_m)/\lambda_m$, és a dir, $C_n=\dfrac2{\lambda_nJ_1(\lambda_n)}$.
+	\end{enumerate}
+	\begin{resultat}
+		\begin{equation*}
+			\frac{T-T_w}{T_0-T_w}=\sum_{n=1}^{\infty}\frac{2}{\lambda_nJ_1(\lambda_n)}\,J_0(\lambda_n\eta)\,e^{-\lambda_n^2\mathrm{Fo}},\qquad J_0(\lambda_n)=0 .
+		\end{equation*}
+	\end{resultat}
+	Per al primer mode, $\lambda_1=2{,}405$ i $J_1(\lambda_1)=0{,}5191$, de manera que $C_1=1{,}602$ i, al centre, $\theta(0)\approx1{,}602\,e^{-5{,}783\,\mathrm{Fo}}$; els modes superiors decauen molt més de pressa ($\lambda_2^2=30{,}5$) i el primer mode representa la sèrie amb un error inferior a l'1\,\% a partir de $\mathrm{Fo}\gtrsim0{,}2$ (a $\mathrm{Fo}=0{,}1$ en sobreestima el valor un 6\,\%, i a $\mathrm{Fo}=0{,}05$ un 21\,\%). Comprovació numèrica: a $\mathrm{Fo}=0{,}05$ la sèrie dóna $\theta(0)=0{,}98710$, i una solució independent per diferències finites (200 intervals radials) en dóna $0{,}98709$.
+	
+	\subsection{Solidificació d'un sòlid semiinfinit: solució de Neumann}
+	Es considera el semiespai $x>0$ ple de líquid a la temperatura de fusió $T_m$ (sense superescalfament) i la paret $x=0$ mantinguda a $T_w<T_m$. El sòlid ocupa $0<x<s(t)$.
+	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
+		\item \textbf{Equacions.} Al sòlid, $\partial_tT=\alpha_s\,\partial_x^2T$ amb $T(0,t)=T_w$ i $T(s,t)=T_m$. A la interfase, un balanç d'energia: quan la interfase avança $\rd s$ en un temps $\rd t$, es solidifica una massa $\rho_s\,\rd s$ per unitat d'àrea i s'allibera $\rho_sL_f\,\rd s$; aquesta calor la condueix el sòlid cap a la paret, $k_s\,\partial_xT|_{s}\,\rd t$ (el líquid és isoterm a $T_m$ i no condueix). Per tant,
+		\begin{equation*}
+			\rho_sL_f\,\dot s=k_s\left.\pd Tx\right|_{x=s}.
+		\end{equation*}
+		\item \textbf{Variable de semblança.} Amb $\xi=x/(2\sqrt{\alpha_st})$: $\partial_tT=-\dfrac{\xi}{2t}T^{\prime}$ i $\partial_x^2T=\dfrac{T^{\prime\prime}}{4\alpha_st}$. L'equació de la calor es redueix a $T^{\prime\prime}+2\xi\,T^{\prime}=0$, de solució $T^{\prime}=c\,e^{-\xi^2}$, és a dir, $T=a+b\,\mathrm{erf}(\xi)$ amb $\mathrm{erf}(\xi)=\frac2{\sqrt\pi}\int_0^\xi e^{-u^2}\rd u$.
+		\item \textbf{Condicions de contorn.} $T(0)=T_w$ dóna $a=T_w$. La interfase ha d'estar a $T=T_m$ per a tot temps, cosa que només és possible si és a $\xi=\lambda$ constant: $s=2\lambda\sqrt{\alpha_st}$. Llavors $b=(T_m-T_w)/\mathrm{erf}(\lambda)$.
+		\item \textbf{Condició de Stefan.} Amb $\partial_xT|_s=b\,e^{-\lambda^2}/\sqrt{\pi\alpha_st}$ i $\dot s=\lambda\sqrt{\alpha_s/t}$, la condició del pas 1 dóna $\rho_sL_f\lambda\sqrt{\alpha_s/t}=k_sb\,e^{-\lambda^2}/\sqrt{\pi\alpha_st}$, i amb $\alpha_s=k_s/(\rho_sC_{p,s})$:
+		\begin{equation*}
+			\lambda\,e^{\lambda^2}\,\mathrm{erf}(\lambda)=\frac{\mathrm{Ste}_s}{\sqrt\pi},\qquad\mathrm{Ste}_s=\frac{C_{p,s}\,(T_m-T_w)}{L_f}.
+		\end{equation*}
+	\end{enumerate}
+	Per a $\mathrm{Ste}_s\ll1$, $\mathrm{erf}(\lambda)\approx2\lambda/\sqrt\pi$ i $e^{\lambda^2}\approx1$, de manera que $\lambda\approx\sqrt{\mathrm{Ste}_s/2}$ i $\delta=s\approx\sqrt{2\,\mathrm{Ste}_s\,\alpha_st}$. Com que $t=z/v_z$, el gruix creix com $\delta\propto v_z^{-1/2}$. Aquesta solució només és aplicable mentre $\delta\ll R_0$ (la curvatura és negligible).
+	
+	%=====================================================================
+	\section{Eines numèriques bàsiques}\label{ann:num}
+	%=====================================================================
+	\subsection{Mètode de Newton}
+	Per a una equació escalar $F(T)=0$, un desenvolupament de Taylor dóna $F(T+\delta)=F(T)+F^{\prime}(T)\,\delta+\mathcal O(\delta^2)$; imposant $F(T+\delta)\approx0$ s'obté $\delta=-F/F^{\prime}$ i es repeteix. Per a un sistema $\mathbf F(\mathbf T)=\mathbf 0$ la derivada és el jacobià $J_{ik}=\partial F_i/\partial T_k$ i cada iteració resol $\mathbf J\,\boldsymbol\delta=-\mathbf F$. Prop de la solució la convergència és quadràtica. Si el jacobià és aproximat (aquí es negligeixen $\rd\rho/\rd T$ i $\rd k/\rd T$), la solució no canvia, perquè ve determinada per $\mathbf F=\mathbf0$, que s'avalua exactament; només es perd velocitat de convergència. Si les iteracions oscil·len (per exemple, a les discontinuïtats de $\Cst$), s'actualitza amb $\mathbf T\leftarrow\mathbf T+\omega\,\boldsymbol\delta$ i $0<\omega\le1$.
+	
+	\subsection{Algorisme de Thomas}
+	Un sistema tridiagonal $a_ix_{i-1}+b_ix_i+c_ix_{i+1}=d_i$ ($i=0,\dots,N$, $a_0=c_N=0$) es resol amb eliminació gaussiana aprofitant l'estructura. Eliminació cap endavant:
+	\begin{equation*}
+		c^{\prime}_0=\frac{c_0}{b_0},\ d^{\prime}_0=\frac{d_0}{b_0};\qquad
+		c^{\prime}_i=\frac{c_i}{b_i-a_ic^{\prime}_{i-1}},\ \ d^{\prime}_i=\frac{d_i-a_id^{\prime}_{i-1}}{b_i-a_ic^{\prime}_{i-1}},\quad i=1,\dots,N.
+	\end{equation*}
+	Substitució cap enrere: $x_N=d^{\prime}_N$ i $x_i=d^{\prime}_i-c^{\prime}_ix_{i+1}$ per a $i=N-1,\dots,0$. El cost és proporcional a $N$. No cal pivotar si la diagonal domina, $|b_i|\ge|a_i|+|c_i|$, cosa que aquí passa mentre $\Cst$ varia poc entre nodes veïns (en cas contrari es pot usar una factorització LU de banda amb pivotatge). Al jacobià de la secció~\ref{sec:newton}, $a_i=J_{i,i-1}$, $b_i=J_{i,i}$, $c_i=J_{i,i+1}$ i $d_i=-F_i$.
+	
+	\section{Codi MATLAB de les simulacions}\label{ann:matlab}
+	%=====================================================================
+	\begin{finalitat}
+		Aquest annex recull el codi que ha generat tots els resultats numèrics del document, perquè es pugui reproduir. Són sis fitxers a la carpeta \texttt{matlab/}: tres d'implementació del model (paràmetres, solucionador, postprocessat) i tres scripts que executen la verificació, el cas de referència i l'estudi de sensibilitat. Hi ha a més set fitxers a la carpeta \texttt{axial/}, que contenen el solucionador 2D de l'equació completa i els scripts de la secció~\ref{sec:axial}.
+	\end{finalitat}
+	
+	\subsection{Estructura i ús}
+	Els fitxers han d'estar a la mateixa carpeta (\texttt{matlab/}); no calen paquets addicionals. Des de MATLAB, dins d'aquesta carpeta, n'hi ha prou amb executar els scripts per ordre: primer \texttt{run\_verificacio} (taules V1, V2 i convergència de malla de la secció~\ref{sec:resprot}), després \texttt{run\_referencia} (cas de referència i figures~\ref{fig:mat1} i~\ref{fig:mat2}) i finalment \texttt{run\_sensibilitat} (taula de sensibilitat i figura~\ref{fig:mat3}). Cada cas del solucionador triga de l'ordre de segons; l'script de verificació complet (V2 amb $N_r=4000$ inclòs) triga alguns minuts.
+	\begin{center}\small
+		\begin{tabular}{lp{9.5cm}}
+			\toprule
+			Fitxer & Funció\\
+			\midrule
+			\texttt{casting\_params.m} & Defineix l'estructura \texttt{P} amb tots els paràmetres físics, de contorn i de malla (valors de l'annex~\ref{ann:props}).\\
+			\texttt{casting\_solver.m} & Implementa l'esquema de les seccions~\ref{sec:rec}--\ref{sec:algo}: volums finits en $\eta$, Euler implícit en $z$, entalpia, Newton amb jacobià tridiagonal (Thomas), cerca lineal i punt fix per a $R(z)$ i $T_{\mathrm{motlle}}$. Retorna $T(\eta,z)$, $R(z)$ i $\qext(z)$.\\
+			\texttt{casting\_post.m} & Calcula els indicadors de la secció~\ref{sec:post}: crosta a $f_s=\tfrac12$, air gap, $\dot Q_{\mathrm{motlle}}$, $z_L$, $z_S$ i l'error del balanç d'energia.\\
+			\texttt{run\_verificacio.m} & Proves V1 (sèrie de Bessel), V2 (solució de Neumann) i convergència de malla.\\
+			\texttt{run\_referencia.m} & Cas de referència: mapes i perfils de les figures~\ref{fig:mat1} i~\ref{fig:mat2}.\\
+			\texttt{run\_sensibilitat.m} & Finestra de $v_z$, model de contacte i d'air gap, i paràmetre $A$ de Nozaki.\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	La carpeta \texttt{axial/} és independent: \texttt{run\_axial} executa la verificació analítica i la comparació amb el model reduït (\texttt{matlab -batch "run\_axial"} des de \texttt{axial/}, uns 45 minuts), i el seu solucionador (\texttt{axial\_solver}) crida els fitxers de \texttt{matlab/} només en lectura. Per canviar un cas només cal modificar el camp corresponent de \texttt{P} (per exemple \texttt{P.hc=500} o \texttt{P.v=0.03}) abans de cridar \texttt{out=casting\_solver(P)} i \texttt{r=casting\_post(out)}. El camp \texttt{P.gap} tria el model d'air gap: \texttt{'full'} (conducció i radiació, amb contacte) o \texttt{'contact'} (només $h_c$).
+	
+	\subsection{Resultats del cas de referència}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{matlab/fig_mapa_T.png}
+		\caption{Mapa de temperatura $T(r,z)$ del cas de referència (\texttt{run\_referencia}).}\label{fig:mat1}
+	\end{figure}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{matlab/fig_radi_flux.png}
+		\caption{Radi $R(z)$, air gap (cota superior), flux de calor a la superfície i temperatures superficial i a l'eix.}\label{fig:mat2}
+	\end{figure}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{matlab/fig_sensibilitat.png}
+		\caption{Gruix de crosta a la sortida del motlle: finestra de velocitat i model de contacte/air gap (\texttt{run\_sensibilitat}).}\label{fig:mat3}
+	\end{figure}
+	
+	\subsection{\texttt{casting\_params.m}}
+	Paràmetres del cas de referència; cada camp porta les unitats al comentari.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{matlab/casting_params.m}
+	
+	\subsection{\texttt{casting\_solver.m}}
+	Nucli del model. Les funcions locals \texttt{pas}, \texttt{resid}, \texttt{props}, \texttt{qext} i \texttt{thomas} corresponen, per ordre, a un pas axial, al residu discret de la secció~\ref{sec:rec}, a les propietats de la zona pastosa, al flux de contorn i a l'algorisme de Thomas (annex~\ref{ann:num}).
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{matlab/casting_solver.m}
+	
+	\subsection{\texttt{casting\_post.m}}
+	Indicadors d'enginyeria a partir de la sortida del solucionador.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{matlab/casting_post.m}
+	
+	\subsection{\texttt{run\_verificacio.m}}
+	Imprimeix l'error respecte de les solucions de referència de l'annex~\ref{ann:ref} i la convergència de malla.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{matlab/run_verificacio.m}
+	
+	\subsection{\texttt{run\_referencia.m}}
+	Executa el cas de referència, imprimeix els indicadors i desa les figures.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{matlab/run_referencia.m}
+	
+	\subsection{\texttt{run\_sensibilitat.m}}
+	Executa la bateria de casos de la secció~\ref{sec:resprot} i desa la figura de sensibilitat.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{matlab/run_sensibilitat.m}
+	
+	\subsection{\texttt{axial/axial\_solver.m}}
+	Solucionador 2D de l'equació reduïda (\texttt{axial=0}) i completa (\texttt{axial=1}), amb Euler implícit o BDF2 en $z$, Newton global amb jacobià esparsa per coloració, cerca lineal i continuació en el factor axial.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{axial/axial_solver.m}
+	
+	\subsection{\texttt{axial/axial\_post.m}}
+	Indicadors (crosta, $z_S$, $\dot Q_{\mathrm{motlle}}$) del camp 2D.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{axial/axial_post.m}
+	
+	\subsection{\texttt{axial/axial\_compara.m}}
+	Diferències entre la solució completa i la reduïda.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{axial/axial_compara.m}
+	
+	\subsection{\texttt{axial/axial\_cas.m}}
+	Un cas reduït i complet amb el mateix $R(z)$.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{axial/axial_cas.m}
+	
+	\subsection{\texttt{axial/run\_axial\_verificacio.m}}
+	Prova analítica, coherència amb \texttt{casting\_solver}, sensibilitat a l'arrodoniment i convergència de malla.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{axial/run_axial_verificacio.m}
+	
+	\subsection{\texttt{axial/run\_axial\_comparacio.m}}
+	Taula de comparació reduït/complet per a diverses velocitats.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{axial/run_axial_comparacio.m}
+	
+	\subsection{\texttt{axial/run\_axial.m}}
+	Executa la verificació i la comparació.
+	\lstinputlisting[language=Matlab,basicstyle=\ttfamily\scriptsize,numbers=left,numberstyle=\tiny,xleftmargin=1.5em]{axial/run_axial.m}
+	
+	\clearpage
+	\section*{Declaració d'autoria i ús d'eines d'intel·ligència artificial}
+	\addcontentsline{toc}{section}{Declaració d'autoria i ús d'eines d'intel·ligència artificial}
+	Aquest treball parteix del meu plantejament del problema físic, de l'organització general del contingut i del desenvolupament inicial dels models i les seves equacions.
+	
+	Durant la seva elaboració, he utilitzat Claude (Anthropic), també mitjançant Claude Code, com a eina d'assistència en diferents tasques: ajuda en les deduccions matemàtiques des de principis elementars (plantejament, desenvolupament i revisió), detecció d'inconsistències, comprovació de càlculs numèrics, millora de la redacció i preparació del codi \LaTeX. Claude m'ha ajudat de manera molt substancial amb els codis de MATLAB (solucionador del model reduït, scripts de verificació, referència i sensibilitat, i la comprovació de la conducció axial amb Claude Code), així com amb el codi de les representacions gràfiques. Tot el contingut ha estat revisat per mi, que en assumeixo la responsabilitat.
+	
+	Les propostes i els continguts generats amb aquesta eina han estat revisats i seleccionats abans d'incorporar-los al document. Les decisions finals sobre les hipòtesis, el plantejament dels models, la interpretació dels resultats i les conclusions reflecteixen el meu criteri. Assumeixo la responsabilitat del document final, de la verificació dels resultats i de la comprensió i justificació del contingut que s'hi presenta.
+	
+	\begin{thebibliography}{9}
+		\bibitem{carslaw} H.~S.~Carslaw i J.~C.~Jaeger, \emph{Conduction of Heat in Solids}, 2a ed., Oxford University Press, 1959.
+		\bibitem{incropera} F.~P.~Incropera, D.~P.~DeWitt, T.~L.~Bergman i A.~S.~Lavine, \emph{Fundamentals of Heat and Mass Transfer}, 7a ed., Wiley, 2011.
+		\bibitem{patankar} S.~V.~Patankar, \emph{Numerical Heat Transfer and Fluid Flow}, Hemisphere, 1980.
+		\bibitem{voller} V.~R.~Voller i C.~Prakash, ``A fixed grid numerical modelling methodology for convection--diffusion mushy region phase-change problems'', \emph{Int.\ J.\ Heat Mass Transfer} 30(8), 1709--1719, 1987.
+		\bibitem{nozaki} T.~Nozaki, J.~Matsuno, K.~Murata, H.~Ooi i M.~Kodama, ``A secondary cooling pattern for preventing surface cracks of continuous casting slab'', \emph{Trans.\ ISIJ} 18(6), 330--338, 1978. doi:10.2355/isijinternational1966.18.330
+		\bibitem{mills} K.~C.~Mills, \emph{Recommended Values of Thermophysical Properties for Selected Commercial Alloys}, Woodhead Publishing, 2002.
+	\end{thebibliography}
+	
+\end{document}
