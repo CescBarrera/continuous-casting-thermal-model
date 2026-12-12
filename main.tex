@@ -88,7 +88,7 @@
 		\item Quina és la forma i la profunditat del \emph{pou líquid} (regió encara líquida o pastosa)? Això determina on és segur tallar o doblegar la barra.
 		\item Quin gruix té la crosta sòlida a la sortida del motlle? Si és massa prima, pot trencar-se (\emph{breakout}).
 		\item Com evoluciona l'air gap $R_a(z)$ dins del motlle i quant redueix l'extracció de calor?
-		\item Quina és la \emph{finestra de velocitats} $v_z$ (i de cabals d'aigua) que dóna una crosta suficient sense perdre productivitat?
+		\item Quina és la \emph{finestra de velocitats} $v_z$ (i de cabals d'aigua) que dona una crosta suficient sense perdre productivitat?
 	\end{enumerate}
 	
 	\subsection{Idea central: un problema amb realimentació}
@@ -111,7 +111,7 @@
 			\draw[->,thick,orange!70!black] (in)--(T);
 			\draw[->,thick,orange!70!black] (in) |- (q);
 		\end{tikzpicture}
-		\caption{Cicle d'acoblament del model. Les fletxes blaves són relacions derivades en aquest document; les taronges són dades imposades per l'operació.}\label{fig:cicle}
+		\caption{Cicle d'acoblament del model. Les fletxes negres són relacions derivades en aquest document; les taronges són dades imposades per l'operació.}\label{fig:cicle}
 	\end{figure}
 	
 	\subsection{Com llegir aquest document}
@@ -150,6 +150,7 @@
 		$\Tcu(z)=T(R(z),z)$ & temperatura de la superfície de la barra & $^\circ$C\\
 		$\Tmot$ & temperatura de la paret (cara calenta) del motlle & $^\circ$C\\
 		$T_w$ & temperatura de l'aigua de refrigeració del motlle & $^\circ$C\\
+		$T_p$ & temperatura de paret imposada (només als casos de verificació i a les solucions de referència) & $^\circ$C\\
 		$\Taig$ & temperatura de l'aigua dels esprais & $^\circ$C\\
 		$\Tamb$ & temperatura ambient de la nau & $^\circ$C\\[3pt]
 		\multicolumn{3}{@{}l}{\textit{Propietats termofísiques}}\\
@@ -256,7 +257,7 @@
 	\end{nota}
 	
 	\begin{nota}[Limitacions conegudes, que s'han de tenir presents en interpretar resultats]\label{nota:lim}
-		\textbf{(i)} Amb $v_z$ uniforme i $\rho$ variable, la continuïtat local exigiria un petit flux radial que es negligeix; l'error màxim al terme advectiu és de l'ordre de $\rho_s/\rho_l-1\approx5\,\%$. \textbf{(ii)} El radi es calcula amb la densitat mitjana de \emph{tota} la secció, és a dir, suposa que el nucli líquid es contrau amb la crosta. A la pràctica el líquid pot ser realimentat des de dalt i l'air gap real depèn només de la contracció de la crosta; el model dóna per tant una \emph{cota superior} de l'air gap. Ambdues limitacions es discuteixen a la secció~\ref{sec:ampl}.
+		\textbf{(i)} Amb $v_z$ uniforme i $\rho$ variable, la continuïtat local exigiria un petit flux radial que es negligeix; l'error màxim al terme advectiu és de l'ordre de $\rho_s/\rho_l-1\approx5\,\%$. \textbf{(ii)} El radi es calcula amb la densitat mitjana de \emph{tota} la secció, és a dir, suposa que el nucli líquid es contrau amb la crosta. A la pràctica el líquid pot ser realimentat des de dalt i l'air gap real depèn només de la contracció de la crosta; el model dona per tant una \emph{cota superior} de l'air gap. Ambdues limitacions es discuteixen a la secció~\ref{sec:ampl}.
 	\end{nota}
 	
 	%=====================================================================
@@ -316,8 +317,8 @@
 		\item \textbf{Si $v_z$ és excessivament baixa:} es redueix la productivitat. A més, en augmentar el temps de residència, la crosta s'engruixeix i canvien les velocitats de refredament a la zona pastosa, cosa que pot afavorir una microestructura més grollera (grans dendrítics gruixuts).
 	\end{itemize}
 	
-	\begin{nota}[Escala del gruix de crosta]
-		Prop de la superfície, abans que la curvatura i el nucli intervinguin, el creixement de la crosta és semblant al d'un sòlid semiinfinit que solidifica des d'una paret freda: $\delta(t)\approx2\lambda\sqrt{\alpha_s\,t}$, amb $\lambda$ una constant que depèn del nombre de Stefan (deducció a l'annex~\ref{ann:ref}). Com que $t=z/v_z$, el gruix a la sortida del motlle escala com $\delta(\Lmot)\propto v_z^{-1/2}$. Aquesta llei serveix de \emph{comprovació de coherència} dels resultats del model.
+	\begin{nota}[Escala del gruix de crosta]\label{nota:escala}
+		Prop de la superfície, abans que la curvatura i el nucli intervinguin, el creixement de la crosta és semblant al d'un sòlid semiinfinit que solidifica des d'una paret freda: $\delta(t)\approx2\lambda\sqrt{\alpha_s\,t}$, amb $\lambda$ una constant que depèn del nombre de Stefan (deducció a l'annex~\ref{ann:ref}). Com que $t=z/v_z$, si la superfície estigués a temperatura fixa el gruix a la sortida del motlle escalaria com $\delta(\Lmot)\propto v_z^{-1/2}$. En el motlle real, però, la calor ha de travessar la resistència de contacte i de l'air gap ($1/h_{\mathrm{gap}}$), que és dominant: si el flux superficial fos constant, la crosta creixeria linealment amb el temps i $\delta\propto v_z^{-1}$. L'exponent esperat és, doncs, entre $-1/2$ (control per conducció a la crosta) i $-1$ (control per la resistència de contorn). Els resultats del model (secció~\ref{sec:resprot}: $6{,}03$\,mm a 30\,mm/s, $3{,}88$\,mm a 50\,mm/s i $2{,}56$\,mm a 80\,mm/s) donen un exponent efectiu $\ln(6{,}03/2{,}56)/\ln(30/80)\approx-0{,}87$, coherent amb un règim dominat per la resistència de l'air gap. La comprovació de coherència és, per tant, que l'exponent quedi dins de l'interval $[-1,-1/2]$, no que valgui exactament $-1/2$.
 	\end{nota}
 	
 	%=====================================================================
@@ -373,7 +374,7 @@
 		\begin{equation}
 			\dot m(z)=\int_0^{R(z)}\rho(r,z)\,v_z(r,z)\,2\pi r\,\rd r .
 		\end{equation}
-		\item \textbf{Justificació de la hipòtesi de velocitat constant} ($v_z(r,z)=v_z$). S'assumeix que la velocitat axial és uniforme a tota la secció. Aquesta hipòtesi és altament precisa a la crosta sòlida (imposada pels rodets d'arrossegament) i constitueix una aproximació raonable al nucli líquid a efectes de balanç màssic global: com que la densitat només varia un $\sim5\,\%$, la variació de velocitat local que exigiria la continuïtat és de la mateixa mida (nota~\ref{nota:lim}). Extraient $v_z$ fora de la integral i usant~\eqref{eq:rhobar_int}:
+		\item \textbf{Justificació de la hipòtesi de velocitat constant} ($v_z(r,z)=v_z$). S'assumeix que la velocitat axial és uniforme a tota la secció. Aquesta hipòtesi és altament precisa a la crosta sòlida (imposada pels rodets d'arrossegament) i constitueix una aproximació raonable al nucli líquid a efectes de balanç màssic global: com que la densitat només varia un $\sim5\,\%$, la variació de velocitat local que exigiria la continuïtat és de la mateixa mida (nota~\ref{nota:lim}). L'efecte d'aquesta aproximació sobre el balanç d'energia s'estima a la secció~\ref{sec:resprot} (verificació V3): l'error que introdueix al balanç és $\approx-0{,}3\,\Delta\rho/\rho\approx-1{,}2\,\%$, i desapareix quan $\rho_s=\rho_l$. Extraient $v_z$ fora de la integral i usant~\eqref{eq:rhobar_int}:
 		\begin{equation}
 			\dot m(z)=2\pi v_z\int_0^{R(z)}\rho\,r\,\rd r=2\pi v_z\left(\frac{\bar\rho(z)R(z)^2}{2}\right)=\pi\,v_z\,\bar\rho(z)\,R(z)^2 .
 		\end{equation}
@@ -476,7 +477,7 @@
 			\dot Q_i=A_i\dot q_i=\frac{\sigma T_i^4-J_i}{\dfrac{1-\varepsilon_i}{\varepsilon_iA_i}} .
 		\end{equation}
 		Aquesta expressió és com una llei d'Ohm: «cabal $=$ diferència de potencial / resistència», amb potencials $\sigma T_i^4$ i $J_i$ i la \emph{resistència de superfície} $R_i=(1-\varepsilon_i)/(\varepsilon_iA_i)$.
-		\item \textbf{Intercanvi entre superfícies.} El flux net entre 1 i 2 és $\dot Q_{12}=A_1F_{12}(J_1-J_2)$, on $F_{12}$ és el factor de vista. Com que són dos cilindres concentrics i el cilindre interior és convex, \emph{tota} la radiació que surt de 1 arriba a 2: $F_{12}=1$. A més, com que la longitud és molt més gran que la diferència de radis, l'energia que surt pels extrems és negligible. Per tant, la \emph{resistència espacial} és $R_{12}=1/(A_1F_{12})=1/A_1$.
+		\item \textbf{Intercanvi entre superfícies.} El flux net entre 1 i 2 és $\dot Q_{12}=A_1F_{12}(J_1-J_2)$, on $F_{12}$ és el factor de vista. Com que són dos cilindres concèntrics i el cilindre interior és convex, \emph{tota} la radiació que surt de 1 arriba a 2: $F_{12}=1$. A més, com que la longitud és molt més gran que la diferència de radis, l'energia que surt pels extrems és negligible. Per tant, la \emph{resistència espacial} és $R_{12}=1/(A_1F_{12})=1/A_1$.
 		\item \textbf{Xarxa en sèrie.} En règim permanent, el mateix flux travessa tres resistències en sèrie (superfície~1, espai, superfície~2):
 		\begin{equation}
 			R_{\mathrm{total}}=R_1+R_{12}+R_2=\frac{1-\varepsilon_1}{\varepsilon_1A_1}+\frac1{A_1}+\frac{1-\varepsilon_2}{\varepsilon_2A_2}.
@@ -518,7 +519,7 @@
 	\end{equation}
 	
 	\begin{nota}[Importància relativa dels dos mecanismes]
-		A les temperatures de la superfície de la barra a l'entrada del motlle ($\sim10^3$\,K) la radiació és molt gran: $\sigma T^4\sim10^5\,\mathrm{W/m^2}$. Amb un air gap de l'ordre del mil·límetre, la conducció per l'aire és del mateix ordre. Per tant, \emph{cap dels dos termes no es pot negligir a priori}, i s'ha de mantenir el model complet. A mesura que la barra es refreda a la sortida del motlle, la radiació cau ràpidament (dependència en $T^4$) i la conducció esdevé dominant.
+		A les temperatures de la superfície de la barra a l'entrada del motlle ($\sim10^3$\,K) la radiació és molt gran: $\sigma T^4\approx5{,}7\times10^4\,\mathrm{W/m^2}$ a 1000\,K i $\approx1{,}5\times10^5\,\mathrm{W/m^2}$ a 1273\,K (annex~\ref{ann:odm}), és a dir, de l'ordre de $10^4$--$10^5\,\mathrm{W/m^2}$. Amb un air gap de l'ordre del mil·límetre, la conducció per l'aire és del mateix ordre. Per tant, \emph{cap dels dos termes no es pot negligir a priori}, i s'ha de mantenir el model complet. A mesura que la barra es refreda a la sortida del motlle, la radiació cau ràpidament (dependència en $T^4$) i la conducció esdevé dominant.
 	\end{nota}
 	
 	\subsection{Temperatura de la paret del motlle}\label{sec:Tmot}
@@ -542,7 +543,7 @@
 	\section{Zona 2: refredament secundari}\label{sec:zona2}
 	%=====================================================================
 	\begin{finalitat}
-		Fora del motlle no hi ha paret a prop: la barra es refreda per esprais d'aigua (mecanisme dominant) i per radiació cap a la nau. Aquesta secció dóna el flux de contorn de la Zona~2. La seva magnitud, que depèn dels cabals d'aigua $W(z)$ definits per l'operador, és la \emph{palanca de control} principal que el model permet explorar.
+		Fora del motlle no hi ha paret a prop: la barra es refreda per esprais d'aigua (mecanisme dominant) i per radiació cap a la nau. Aquesta secció dona el flux de contorn de la Zona~2. La seva magnitud, que depèn dels cabals d'aigua $W(z)$ definits per l'operador, és la \emph{palanca de control} principal que el model permet explorar.
 	\end{finalitat}
 	
 	A la Zona 2 ($\Lmot<z\le\Ltot$), la barra surt del motlle i es refreda directament amb esprais d'aigua pressuritzada i a través de la radiació cap a l'ambient de la nau industrial.
@@ -554,15 +555,15 @@
 		h_{\mathrm{esprai}}(z)=A\,\big(W(z)\big)^n\,\big(1-B\,\Taig\big).
 	\end{equation}
 	
-	\paragraph{Justificació de paràmetres constants.} $A$ ($0{,}39\le A\le1{,}57$ en kW/(m$^2$K), és a dir, 390--1570\,W/(m$^2$K)) i $n$ ($0{,}55\le n\le0{,}66$) es tracten com a constants empíriques perquè depenen exclusivament de la geometria de la boquilla de l'injector i del patró d'impacte del fluid. $B\approx0{,}0075\,^\circ\mathrm{C}^{-1}$ és una constant de correcció que ajusta la viscositat i la tensió superficial de l'aigua en funció de la seva temperatura d'entrada.
+	\paragraph{Justificació de paràmetres constants.} En aquest treball $A$ s'expressa sempre en les mateixes unitats, W\,m$^{-2}$\,K$^{-1}$ per unitat de $W^n$, amb $W$ en L/(m$^2$\,s) (nota següent). La correlació original de Nozaki et~al.~\cite{nozaki,nozaki76} és $h=1570\,W^{0{,}55}(1-0{,}0075\,\Taig)/\alpha_N$, on $\alpha_N$ és un factor de correcció propi de cada màquina (típicament entre 1 i 4); per tant $A=1570/\alpha_N$ i el rang $390\le A\le1570$ correspon a $1\le\alpha_N\le4$. L'exponent original és $n=0{,}55$; el rang $0{,}55\le n\le0{,}66$ que es considera aquí és un interval de sensibilitat assumit, no un valor de l'article. $A$ i $n$ es tracten com a constants empíriques perquè depenen sobretot de la geometria de la boquilla i del patró d'impacte. $B=0{,}0075\,^\circ\mathrm{C}^{-1}$ és un coeficient d'ajust empíric que recull que l'aigua més freda (més subrefredada) extreu més calor en ebullició en pel·lícula; no té una interpretació física única i no s'ha d'entendre com una correcció directa de la viscositat o de la tensió superficial.
 	
 	\begin{nota}[Origen empíric, unitats i calibratge]
-		La correlació de Nozaki és \emph{empírica}: no es dedueix de principis elementals perquè l'ebullició en pel·lícula sota un esprai depèn de la dinàmica de les gotes, del gruix de la capa de vapor i de l'estat de la superfície, de manera que només es pot ajustar experimentalment. S'expressa amb $W$ en L/(m$^2\cdot$s) i $\Taig$ en $^\circ$C. Com que $\rho_{\mathrm{aigua}}\approx1\,\mathrm{kg/L}$, el valor numèric de $W$ en kg/(m$^2\cdot$s) (la definició de la notació) coincideix amb el de L/(m$^2\cdot$s); les unitats d'$A$ són W\,m$^{-2}$K$^{-1}$\,(L\,m$^{-2}$s$^{-1}$)$^{-n}$. Es va ajustar per a acer: per al coure és un \emph{punt de partida} i cal calibrar $A$ i $n$ amb dades de planta. $W(z)$ val zero als trams sense esprai, on $h_{\mathrm{esprai}}=0$.
+		La correlació de Nozaki és \emph{empírica}: no es dedueix de principis elementals perquè l'ebullició en pel·lícula sota un esprai depèn de la dinàmica de les gotes, del gruix de la capa de vapor i de l'estat de la superfície, de manera que només es pot ajustar experimentalment. S'expressa amb $W$ en L/(m$^2\cdot$s) i $\Taig$ en $^\circ$C. Com que $\rho_{\mathrm{aigua}}\approx1\,\mathrm{kg/L}$, el valor numèric de $W$ en kg/(m$^2\cdot$s) (la definició de la notació) coincideix amb el de L/(m$^2\cdot$s); les unitats d'$A$ són W\,m$^{-2}$K$^{-1}$\,(L\,m$^{-2}$s$^{-1}$)$^{-n}$. Es va ajustar per a acer: per al coure és un \emph{punt de partida} i cal calibrar $A$ i $n$ amb dades de planta. La incertesa que introdueix es quantifica a la secció~\ref{sec:resprot}: en variar $A$ entre 500 i 1500 (un factor 3), el final del pou $z_S$ passa de 1,58\,m (referència, $A=1000$) a 2,02\,m amb $A=500$ ($+28\,\%$) i a 1,42\,m amb $A=1500$ ($-10\,\%$); l'efecte és asimètric, molt més gran quan els esprais són menys eficaços, mentre que la crosta i la calor a la sortida del motlle no canvien, perquè els esprais actuen només a la Zona~2. $W(z)$ val zero als trams sense esprai, on $h_{\mathrm{esprai}}=0$.
 	\end{nota}
 	
 	El flux convectiu és
 	\begin{equation}
-		\dot q_{\mathrm{esprai}}(z)=A\,\big(W(z)\big)^n\,(1-B\,\Taig)\,\big[T(R(z),z)-\Taig\big].
+		\dot q_{\mathrm{esprai}}(z)=A\,\big(W(z)\big)^n\,(1-B\,\Taig)\,\big[\Tcu(z)-\Taig\big].
 	\end{equation}
 	
 	\subsection{Radiació cap a l'ambient}
@@ -644,7 +645,7 @@
 	\end{enumerate}
 	
 	\begin{nota}
-		El pas de $\partial_z(\rho v_z h)$ a $\rho v_z\,\partial_zh$ requereix $\partial_z(\rho v_z)=0$ (continuïtat local). Com s'ha explicat a la nota~\ref{nota:lim}, això només es compleix aproximadament perquè $\rho$ varia un $\sim5\,\%$. Per això l'equació és un model de massa quasi-1D, vàlid amb l'incertesa indicada.
+		El pas de $\partial_z(\rho v_z h)$ a $\rho v_z\,\partial_zh$ requereix $\partial_z(\rho v_z)=0$ (continuïtat local). Com s'ha explicat a la nota~\ref{nota:lim}, això només es compleix aproximadament perquè $\rho$ varia un $\sim5\,\%$. Per això l'equació és un model de massa quasi-1D, vàlid amb la incertesa indicada.
 	\end{nota}
 	
 	\subsection{Equació diferencial general}
@@ -670,7 +671,7 @@
 		\frac{\text{cond.\ axial}}{\text{advecció}}\sim\frac{\alpha}{v_zL}=\mathrm{Pe}_L^{-1},\qquad
 		\frac{\text{cond.\ axial}}{\text{cond.\ radial}}\sim\left(\frac{R_0}{L}\right)^2,\qquad\mathrm{Pe}_L=\frac{v_zL}{\alpha}.
 	\end{equation}
-	Per al coure, $\alpha=k/(\rho C_p)\sim10^{-4}\,\mathrm{m^2/s}$; amb $v_z\sim10^{-1}\,\mathrm{m/s}$ i $L\sim$ metres, $\mathrm{Pe}_L\sim10^3$--$10^4\gg1$ i $(R_0/L)^2\ll1$. Aquests valors són orientatius i s'han de recalcular amb els paràmetres reals d'una instal·lació industrial (l'annex~\ref{ann:odm} en dóna un exemple). En aquest règim, la conducció axial és un terme petit de correcció i es pot descartar (la secció~\ref{sec:axial} ho comprova numèricament). Queda:
+	Per al coure, $\alpha=k/(\rho C_p)\sim10^{-4}\,\mathrm{m^2/s}$; amb $v_z\sim10^{-1}\,\mathrm{m/s}$ i $L\sim$ metres, $\mathrm{Pe}_L\sim10^3$--$10^4\gg1$ i $(R_0/L)^2\ll1$. Aquests valors són orientatius i s'han de recalcular amb els paràmetres reals d'una instal·lació industrial (l'annex~\ref{ann:odm} en dona un exemple). En aquest règim, la conducció axial és un terme petit de correcció i es pot descartar (la secció~\ref{sec:axial} ho comprova numèricament). Queda:
 	\begin{equation}\label{eq:reduida}
 		\rho\,v_z\,\pd hz=\frac1r\pd{}{r}\!\left(k(T)\,r\,\pd Tr\right).
 	\end{equation}
@@ -973,7 +974,7 @@
 	\begin{equation}
 		\lim_{r\to0}\frac1r\pd Tr=\dfrac{\partial^{2}T}{\partial r^{2}}\quad\Longrightarrow\quad\left(\dfrac{\partial^{2}T}{\partial r^{2}}+\frac1r\pd Tr\right)\Big|_{r=0}=2\,\dfrac{\partial^{2}T}{\partial r^{2}}.
 	\end{equation}
-	Considerant la condició de simetria axial ($T_{-1,j}=T_{1,j}$), la diferència central $(T_{1,j}-2T_{0,j}+T_{-1,j})/\Delta r_j^2$ dóna $\partial_r^2T\approx2(T_{1,j}-T_{0,j})/\Delta r_j^2$ i l'equació aïllada per al node $i=0$ resulta
+	Considerant la condició de simetria axial ($T_{-1,j}=T_{1,j}$), la diferència central $(T_{1,j}-2T_{0,j}+T_{-1,j})/\Delta r_j^2$ dona $\partial_r^2T\approx2(T_{1,j}-T_{0,j})/\Delta r_j^2$ i l'equació aïllada per al node $i=0$ resulta
 	\begin{equation}\label{eq:base_T0}
 		T_{0,j+1}=\frac{\displaystyle T_{0,j}\left(1-\frac{2\beta}{\Delta z}\right)+\beta\,\Delta z\left[\frac{4\,(T_{1,j}-T_{0,j})}{\Delta r_j^2}\right]+\frac\beta{\Delta z}\,T_{0,j-1}}{1-\dfrac\beta{\Delta z}} .
 	\end{equation}
@@ -1005,17 +1006,17 @@
 		\Gamma=\frac{\beta}{\Delta z}=\frac{\alpha}{v_z\Delta z},\qquad
 		\mathrm{Fo}_r=\frac{\beta\,\Delta z}{\Delta r^2}=\frac{\alpha\,\Delta z}{v_z\,\Delta r^2}.
 	\end{equation}
-	$\Gamma$ és l'inverse d'un nombre de Péclet de cel·la axial; $\mathrm{Fo}_r$ és un nombre de Fourier que mesura la difusió radial en un pas axial.
+	$\Gamma$ és l'invers d'un nombre de Péclet de cel·la axial; $\mathrm{Fo}_r$ és un nombre de Fourier que mesura la difusió radial en un pas axial.
 	
-	\paragraph{(i) Anàlisi de von Neumann.} Es descompon l'error en modes propis de l'operador radial discret, $\mathcal R\,\varphi=-\lambda_r\varphi$, amb $0\le\lambda_r\le\lambda_{\max}\approx4/\Delta r^2$ (la cota $4/\Delta r^2$ és la de la diferència central de $\partial_r^2$; el terme $\frac1r\partial_r$ la fa pujar lleugerament prop de la paret). Per a un mode $T_{\cdot,j}=G^j\varphi$, l'esquema~\eqref{eq:base_T} dóna, amb $\mu=\beta\,\Delta z\,\lambda_r\in[0,\mu_{\max}]$ i $\mu_{\max}\approx4\,\mathrm{Fo}_r$,
+	\paragraph{(i) Anàlisi de von Neumann.} Es descompon l'error en modes propis de l'operador radial discret, $\mathcal R\,\varphi=-\lambda_r\varphi$, amb $0\le\lambda_r\le\lambda_{\max}\approx4/\Delta r^2$ (la cota $4/\Delta r^2$ és la de la diferència central de $\partial_r^2$; el terme $\frac1r\partial_r$ la fa pujar lleugerament prop de la paret). Per a un mode $T_{\cdot,j}=G^j\varphi$, l'esquema~\eqref{eq:base_T} dona, amb $\mu=\beta\,\Delta z\,\lambda_r\in[0,\mu_{\max}]$ i $\mu_{\max}\approx4\,\mathrm{Fo}_r$,
 	\begin{equation}\label{eq:vn}
 		p(G)\equiv(1-\Gamma)\,G^2-(1-2\Gamma-\mu)\,G-\Gamma=0 .
 	\end{equation}
 	Per a un polinomi quadràtic $aG^2+bG+c$ amb $a>0$, les dues arrels compleixen $|G|\le1$ si i només si $p(1)\ge0$, $p(-1)\ge0$ i $|c|\le a$ (criteri de Jury). Aquí:
 	\begin{itemize}[leftmargin=1.5em]
 		\item $p(1)=\mu\ge0$ sempre.
-		\item $|c|\le a$ equival a $\Gamma\le1-\Gamma$, és a dir, $\Gamma\le\tfrac12$. Aquesta condició és la manifestació de l'ellipticitat: el pas axial no pot ser fi, $\Delta z\ge2\beta$. Per $\Gamma\ge1$ el denominador $1-\Gamma$ de~\eqref{eq:base_T} s'anul·la o és negatiu.
-		\item $p(-1)=2-4\Gamma-\mu\ge0$, que amb $\mu_{\max}\approx4\,\mathrm{Fo}_r$ dóna $\Gamma+\mathrm{Fo}_r\le\tfrac12$.
+		\item $|c|\le a$ equival a $\Gamma\le1-\Gamma$, és a dir, $\Gamma\le\tfrac12$. Aquesta condició és la manifestació de l'el·lipticitat: el pas axial no pot ser fi, $\Delta z\ge2\beta$. Per $\Gamma\ge1$ el denominador $1-\Gamma$ de~\eqref{eq:base_T} s'anul·la o és negatiu.
+		\item $p(-1)=2-4\Gamma-\mu\ge0$, que amb $\mu_{\max}\approx4\,\mathrm{Fo}_r$ dona $\Gamma+\mathrm{Fo}_r\le\tfrac12$.
 	\end{itemize}
 	
 	\paragraph{(ii) Incompatibilitat.} La condició $\Gamma+\mathrm{Fo}_r=\dfrac\beta{\Delta z}+\dfrac{\beta\,\Delta z}{\Delta r^2}\le\dfrac12$ té un mínim del membre esquerre respecte de $\Delta z$ (la mitjana aritmètica és major o igual que la geomètrica) a $\Delta z=\Delta r$, on val $2\beta/\Delta r$. Per tant, hi ha algun $\Delta z$ estable només si
@@ -1060,7 +1061,7 @@
 		D_0&=\frac{4\,\bar k_{1/2}}{R^2\,\Delta\eta^{2}}\,(T_1-T_0),\label{eq:D0}\\[2pt]
 		D_{N_r}&=\frac1{R^2V_N}\left[-R\,\qext(T_{N_r})-\eta_{N_r-1/2}\,\bar k_{N_r-1/2}\,\frac{T_{N_r}-T_{N_r-1}}{\Delta\eta}\right],\quad V_N=\frac{\Delta\eta}2\left(1-\frac{\Delta\eta}4\right).\label{eq:DN}
 	\end{align}
-	\emph{Eix.} El volum de control és $[0,\Delta\eta/2]$, amb pes $\int_0^{\Delta\eta/2}\eta\,\rd\eta=\Delta\eta^2/8$ i flux a la cara $\Delta\eta/2$; això dóna~\eqref{eq:D0}, que coincideix amb el resultat de L'Hôpital de l'esquema base. \emph{Superfície.} El volum de control és $[\eta_{N_r-1/2},1]$ amb pes $V_N$; el flux a la cara $\eta=1$ \emph{no s'aproxima}: es posa directament el valor de la condició de contorn, $k\,\partial_\eta T|_{\eta=1}=-R\,\qext$.
+	\emph{Eix.} El volum de control és $[0,\Delta\eta/2]$, amb pes $\int_0^{\Delta\eta/2}\eta\,\rd\eta=\Delta\eta^2/8$ i flux a la cara $\Delta\eta/2$; això dona~\eqref{eq:D0}, que coincideix amb el resultat de L'Hôpital de l'esquema base. \emph{Superfície.} El volum de control és $[\eta_{N_r-1/2},1]$ amb pes $V_N$; el flux a la cara $\eta=1$ \emph{no s'aproxima}: es posa directament el valor de la condició de contorn, $k\,\partial_\eta T|_{\eta=1}=-R\,\qext$.
 	
 	\begin{finalitat}
 		El node de superfície~\eqref{eq:DN} substitueix la fórmula de segon ordre~\eqref{eq:base_TN} per un \emph{balanç d'energia} sobre mitja cel·la. Això evita extrapolar fora de la malla, incorpora el flux no lineal sense reordenar equacions i, sobretot, fa que el balanç global d'energia es tanqui de manera exacta (apartat~\ref{sec:conserv}).
@@ -1108,13 +1109,13 @@
 	És a dir, tota l'energia que la conducció treu de l'interior és \emph{exactament} la que surt pel contorn. Això garanteix que, en el balanç global d'energia de la secció~\ref{sec:vv}, l'únic error sigui el del model (no el de la discretització radial), una propietat que no té el node de superfície de segon ordre de l'esquema explícit.
 	
 	\subsection{Propietats de l'esquema}
-	Euler implícit en $z$ i \emph{upwind} en $\eta$ són incondicionalment estables (no hi ha cap restricció del tipus $\Gamma+\mathrm{Fo}_r\lesssim\tfrac12$ de la secció~\ref{sec:analisi}; ho confirma la prova V1). La precisió és $\mathcal O(\Delta z)$ en $z$ i $\mathcal O(\Delta\eta^2)$ per a la difusió. Es pot millorar el pas en $z$ amb Crank--Nicolson només on la solució és suau (sense canvi de fase); la ordre real s'ha de mesurar a la verificació (secció~\ref{sec:vv}).
+	Euler implícit en $z$ i \emph{upwind} en $\eta$ són incondicionalment estables (no hi ha cap restricció del tipus $\Gamma+\mathrm{Fo}_r\lesssim\tfrac12$ de la secció~\ref{sec:analisi}; ho confirma la prova V1). La precisió és $\mathcal O(\Delta z)$ en $z$ i $\mathcal O(\Delta\eta^2)$ per a la difusió. Es pot millorar el pas en $z$ amb Crank--Nicolson només on la solució és suau (sense canvi de fase); l'ordre real s'ha de mesurar a la verificació (secció~\ref{sec:vv}).
 	
 	%=====================================================================
 	\section{Acoblament amb el radi, densitat mitjana, contorns i propietats discretes}\label{sec:acoblament}
 	%=====================================================================
 	\begin{finalitat}
-		L'equació d'energia necessita $R(z)$, però $R(z)$ es calcula amb el camp de temperatures. Aquesta secció tanca el cicle de la figura~\ref{fig:cicle}: dóna la forma discreta de la densitat, de la densitat mitjana, de $R$, dels fluxos de contorn i de les propietats de la zona pastosa, i el bucle de punt fix que els resol conjuntament.
+		L'equació d'energia necessita $R(z)$, però $R(z)$ es calcula amb el camp de temperatures. Aquesta secció tanca el cicle de la figura~\ref{fig:cicle}: dona la forma discreta de la densitat, de la densitat mitjana, de $R$, dels fluxos de contorn i de les propietats de la zona pastosa, i el bucle de punt fix que els resol conjuntament.
 	\end{finalitat}
 	
 	\subsection{Densitat mitjana i contracció volumètrica}
@@ -1201,7 +1202,7 @@
 	\section{Algorisme complet}\label{sec:algo}
 	%=====================================================================
 	\begin{finalitat}
-		Aquesta secció uneix totes les peces en un procediment seqüencial que es pot programar directament. La figura~\ref{fig:flux} en dóna el diagrama de flux.
+		Aquesta secció uneix totes les peces en un procediment seqüencial que es pot programar directament. La figura~\ref{fig:flux} en dona el diagrama de flux.
 	\end{finalitat}
 	
 	\begin{figure}[H]
@@ -1261,7 +1262,7 @@
 		Els nombres adimensionals diuen \emph{quin mecanisme domina} sense haver de resoldre el problema, ajuden a triar la malla i permeten comparar una línia de colada real amb la literatura. També proporcionen estimacions ràpides per validar els resultats del codi.
 	\end{finalitat}
 	
-	Prenent $R_0$ com a longitud, $T_0-T_w$ com a escala de temperatura i $\alpha=k/(\rho C_p)$ com a difusivitat, l'equació reduïda de propietats constants es redueix a $\partial_\zeta\theta=\frac1\eta\partial_\eta(\eta\,\partial_\eta\theta)$ amb el «temps» adimensional
+	Prenent $R_0$ com a longitud, $T_0-T_p$ com a escala de temperatura i $\alpha=k/(\rho C_p)$ com a difusivitat, l'equació reduïda de propietats constants es redueix a $\partial\theta/\partial\mathrm{Fo}=\frac1\eta\partial_\eta(\eta\,\partial_\eta\theta)$ amb el «temps» adimensional
 	\begin{equation}
 		\mathrm{Fo}(z)=\frac{\alpha\,t}{R_0^2}=\frac{\alpha\,z}{v_z\,R_0^2},\qquad t=\frac z{v_z}.
 	\end{equation}
@@ -1275,7 +1276,7 @@
 			Péclet axial $\mathrm{Pe}_L$ & $v_zL/\alpha$ & si es pot negligir la conducció axial ($\gg1$)\\
 			Biot $\mathrm{Bi}$ & $h_{\mathrm{eq}}R_0/k$ & si el control és el contorn ($\ll1$) o la conducció interna ($\gg1$)\\
 			Stefan $\mathrm{Ste}$ & $C_p\,(T_l-T_s)/L_f$ & calor sensible \emph{versus} latent a la zona pastosa\\
-			Stefan de crosta $\mathrm{Ste}_s$ & $C_{p,s}(T_l-T_w)/L_f$ & velocitat de creixement de la crosta ($\delta\propto\sqrt{\mathrm{Ste}_s}$ per a $\mathrm{Ste}_s\ll1$)\\
+			Stefan de crosta $\mathrm{Ste}_s$ & $C_{p,s}(T_l-T_p)/L_f$ & velocitat de creixement de la crosta ($\delta\propto\sqrt{\mathrm{Ste}_s}$ per a $\mathrm{Ste}_s\ll1$)\\
 			Superescalfament $\theta_{\mathrm{sh}}$ & $C_{p,l}(T_0-T_l)/L_f$ & calor addicional que cal extreure abans de solidificar\\
 			Raó geomètrica $\varepsilon_{\mathrm{ax}}$ & $(R_0/L)^2$ & mida relativa conducció axial / radial\\
 			\bottomrule
@@ -1286,7 +1287,7 @@
 	Interpretació: $\mathrm{Bi}$ és el quocient entre la resistència de conducció interna ($R_0/k$) i la resistència del contorn ($1/h_{\mathrm{eq}}$); $\mathrm{Ste}$ és el quocient entre la calor sensible que s'extreu en l'interval $T_l-T_s$ i la calor latent; $\mathrm{Pe}_L$ és el quocient entre advecció i conducció axial (secció~\ref{sec:pe}).
 	
 	\begin{nota}[Longitud del pou: escala]
-		Per a propietats constants i temperatura superficial fixa, el centre de la barra evoluciona segons la sèrie de l'annex~\ref{ann:ref}, $\theta(0)=\sum_nC_n\,e^{-\lambda_n^2\mathrm{Fo}}$ amb $C_1=1{,}602$ i $\lambda_1=2{,}405$. L'excés de temperatura al centre cau al 90\,\% de l'inicial a $\mathrm{Fo}\approx0{,}085$ i al 50\,\% a $\mathrm{Fo}\approx0{,}20$ (valors de la sèrie completa; el primer mode sol només dóna $0{,}100$ i $0{,}201$). Com que $\mathrm{Fo}=\alpha z/(v_zR_0^2)$, l'escala de longitud és $z_{\mathrm{pou}}\sim0{,}2\,v_zR_0^2/\alpha$. La calor latent l'allarga encara més. Aquesta escala, proporcional a $v_zR_0^2/\alpha$, serveix per verificar l'ordre de magnitud i la dependència amb $v_z$ i $R_0$ del resultat numèric.
+		Per a propietats constants i temperatura superficial fixa, el centre de la barra evoluciona segons la sèrie de l'annex~\ref{ann:ref}, $\theta(0)=\sum_nC_n\,e^{-\lambda_n^2\mathrm{Fo}}$ amb $C_1=1{,}602$ i $\lambda_1=2{,}405$. L'excés de temperatura al centre cau al 90\,\% de l'inicial a $\mathrm{Fo}\approx0{,}085$ i al 50\,\% a $\mathrm{Fo}\approx0{,}20$ (valors de la sèrie completa; el primer mode sol només dona $0{,}100$ i $0{,}201$). Com que $\mathrm{Fo}=\alpha z/(v_zR_0^2)$, l'escala de longitud és $z_{\mathrm{pou}}\sim0{,}2\,v_zR_0^2/\alpha$. La calor latent l'allarga encara més. Aquesta escala, proporcional a $v_zR_0^2/\alpha$, serveix per verificar l'ordre de magnitud i la dependència amb $v_z$ i $R_0$ del resultat numèric.
 	\end{nota}
 	
 	%=====================================================================
@@ -1298,14 +1299,14 @@
 	
 	\subsection{Verificació numèrica}
 	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{V\arabic*.}]
-		\item \textbf{Conducció pura (sense canvi de fase).} Amb $\rho_s=\rho_l$ (llavors $R\equiv R_0$), propietats constants i temperatura superficial fixa $T_w$, l'equació~\eqref{eq:reduida} és equivalent a la conducció transitòria 1D d'un cilindre amb $t=z/v_z$, que té solució en sèrie de Bessel, deduïda per separació de variables a l'annex~\ref{ann:ref}:
+		\item \textbf{Conducció pura (sense canvi de fase).} Amb $\rho_s=\rho_l$ (llavors $R\equiv R_0$), propietats constants i temperatura superficial fixa $T_p$, l'equació~\eqref{eq:reduida} és equivalent a la conducció transitòria 1D d'un cilindre amb $t=z/v_z$, que té solució en sèrie de Bessel, deduïda per separació de variables a l'annex~\ref{ann:ref}:
 		\begin{equation}
-			\frac{T(\eta,z)-T_w}{T_0-T_w}=\sum_{n=1}^{\infty}\frac{2}{\lambda_nJ_1(\lambda_n)}\,J_0(\lambda_n\eta)\,\exp\!\left(-\lambda_n^2\,\frac{\alpha\,z}{v_zR_0^2}\right),\qquad J_0(\lambda_n)=0 .
+			\frac{T(\eta,z)-T_p}{T_0-T_p}=\sum_{n=1}^{\infty}\frac{2}{\lambda_nJ_1(\lambda_n)}\,J_0(\lambda_n\eta)\,\exp\!\left(-\lambda_n^2\,\frac{\alpha\,z}{v_zR_0^2}\right),\qquad J_0(\lambda_n)=0 .
 		\end{equation}
 		\emph{Finalitat:} validar l'operador difusiu, el node d'eix i l'avanç en $z$.
-		\item \textbf{Cas de Stefan (primers instants).} Amb $T_0=T_l$ (sense superescalfament), $T_s\to T_l$ i temperatura de superfície $T_w$, el gruix de crosta mentre $\delta\ll R_0$ ha de ser $\delta=2\lambda\sqrt{\alpha_s\,z/v_z}$ amb
+		\item \textbf{Cas de Stefan (primers instants).} Amb $T_0=T_l$ (sense superescalfament), $T_s\to T_l$ i temperatura de superfície $T_p$, el gruix de crosta mentre $\delta\ll R_0$ ha de ser $\delta=2\lambda\sqrt{\alpha_s\,z/v_z}$ amb
 		\begin{equation}
-			\lambda\,e^{\lambda^2}\,\mathrm{erf}(\lambda)=\frac{\mathrm{Ste}_s}{\sqrt\pi},\qquad\mathrm{Ste}_s=\frac{C_{p,s}(T_l-T_w)}{L_f}.
+			\lambda\,e^{\lambda^2}\,\mathrm{erf}(\lambda)=\frac{\mathrm{Ste}_s}{\sqrt\pi},\qquad\mathrm{Ste}_s=\frac{C_{p,s}(T_l-T_p)}{L_f}.
 		\end{equation}
 		\emph{Finalitat:} validar el tractament de la calor latent i de la interfase. La solució és la de Neumann, deduïda a l'annex~\ref{ann:ref}.
 		\item \textbf{Balanç global d'energia.} Comprovar que l'entalpia que entra menys la que ha sortit és igual al calor extret pel contorn:
@@ -1320,9 +1321,9 @@
 	\end{enumerate}
 	
 	\subsection{Resultats de la verificació numèrica}\label{sec:resprot}
-	L'esquema de les seccions~\ref{sec:rec}--\ref{sec:algo} (volums finits en $\eta$, Euler implícit en $z$, entalpia, Newton amb jacobià tridiagonal, cerca lineal, punt fix per a $R$) s'ha implementat en MATLAB (paquet de scripts que s'adjunta: \texttt{casting\_solver}, \texttt{run\_verificacio}, \texttt{run\_referencia} i \texttt{run\_sensibilitat}) i, de manera independent, en Python; les dues implementacions donen els mateixos resultats amb la precisió indicada. Els paràmetres són els orientatius de l'annex~\ref{ann:props}; no són dades de planta.
+	L'esquema de les seccions~\ref{sec:rec}--\ref{sec:algo} (volums finits en $\eta$, Euler implícit en $z$, entalpia, Newton amb jacobià tridiagonal, cerca lineal, punt fix per a $R$) s'ha implementat en MATLAB (paquet de scripts que s'adjunta: \texttt{casting\_solver}, \texttt{run\_verificacio}, \texttt{run\_referencia} i \texttt{run\_sensibilitat}), que es reprodueix íntegrament als annexos; tots els resultats d'aquesta secció s'han obtingut amb aquest codi. Una traducció independent a Python del solucionador i del postprocessat (\texttt{python/casting\_py.py}, a la carpeta del projecte) reprodueix el cas de referència amb les mateixes xifres i s'ha fet servir per a la prova del balanç de V3. Els paràmetres són els orientatius de l'annex~\ref{ann:props}; no són dades de planta.
 	
-	\paragraph{V1: conducció pura.} Propietats constants, $L_f=0$, $\rho_s=\rho_l$, $R_0=40$\,mm, $v_z=50$\,mm/s, $N_r=100$, superfície a $T_w$ imposada amb un coeficient $h=10^{9}\,\mathrm{W/(m^2K)}$. Error màxim respecte de la sèrie de Bessel per a $0{,}05\le\mathrm{Fo}\le0{,}4$:
+	\paragraph{V1: conducció pura.} Propietats constants, $L_f=0$, $\rho_s=\rho_l$, $R_0=40$\,mm, $v_z=50$\,mm/s, $N_r=100$, superfície a $T_p$ imposada amb un coeficient $h=10^{9}\,\mathrm{W/(m^2K)}$. Error màxim respecte de la sèrie de Bessel per a $0{,}05\le\mathrm{Fo}\le0{,}4$:
 	\begin{center}\small
 		\begin{tabular}{lccc}
 			\toprule
@@ -1334,7 +1335,7 @@
 	\end{center}
 	L'error es divideix per dos en dividir el pas: convergència d'ordre 1 en $z$, com prediu l'Euler implícit.
 	
-	\paragraph{V2: solidificació tipus Stefan.} $T_0=T_l$, $\rho_s=\rho_l$, $k_s=k_l$, $T_w=T_l-100$\,K ($\mathrm{Ste}_s=0{,}243$, $\lambda=0{,}335$), $\Delta T_{\mathrm{reg}}=1$\,K, radi $R_0=1$\,m (perquè la curvatura sigui negligible). Gruix de crosta numèric (posició de $f_l=\tfrac12$) respecte de la solució de Neumann (annex~\ref{ann:ref}):
+	\paragraph{V2: solidificació tipus Stefan.} $T_0=T_l$, $\rho_s=\rho_l$, $k_s=k_l$, $T_p=T_l-100$\,K ($\mathrm{Ste}_s=0{,}243$, $\lambda=0{,}335$), $\Delta T_{\mathrm{reg}}=1$\,K, radi $R_0=1$\,m (perquè la curvatura sigui negligible). Gruix de crosta numèric (posició de $f_l=\tfrac12$) respecte de la solució de Neumann (annex~\ref{ann:ref}):
 	\begin{center}\small
 		\begin{tabular}{lccc}
 			\toprule
@@ -1348,7 +1349,7 @@
 	\end{center}
 	L'error tendeix a zero en refinar, i el tractament entàlpic de la calor latent reprodueix el creixement de la crosta.
 	
-	\paragraph{V3: model complet i balanç d'energia.} Barra de $R_0=40$\,mm, $v_z=50$\,mm/s, $T_0=1150\,^\circ$C, $N_r=100$; Zona~1 de 0,8\,m ($h_c=2000$, $k_a=0{,}07$, $\varepsilon_{cu}=0{,}5$, $\varepsilon_{\mathrm{motlle}}=0{,}8$, $\Tmot=200\,^\circ$C) i Zona~2 amb esprai ($A=1000$, $n=0{,}6$, $W=10$\,L/(m$^2$s)) entre 0,8 i 3,3\,m, fins a $L_{\mathrm{total}}=6$\,m. El balanç global $\dot m[\bar h(0)-\bar h(z)]$ \emph{versus} $\int\qext\,2\pi R\,\rd z$ dóna:
+	\paragraph{V3: model complet i balanç d'energia.} Barra de $R_0=40$\,mm, $v_z=50$\,mm/s, $T_0=1150\,^\circ$C, $N_r=100$; Zona~1 de 0,8\,m ($h_c=2000$, $k_a=0{,}07$, $\varepsilon_{cu}=0{,}5$, $\varepsilon_{\mathrm{motlle}}=0{,}8$, $\Tmot=200\,^\circ$C) i Zona~2 amb esprai ($A=1000$, $n=0{,}6$, $W=10$\,L/(m$^2$s)) entre 0,8 i 3,3\,m, fins a $L_{\mathrm{total}}=6$\,m. El balanç global $\dot m[\bar h(0)-\bar h(z)]$ \emph{versus} $\int\qext\,2\pi R\,\rd z$ dona:
 	\begin{center}\small
 		\begin{tabular}{lccc}
 			\toprule
@@ -1358,9 +1359,24 @@
 			\bottomrule
 		\end{tabular}
 	\end{center}
-	L'error s'estabilitza al voltant de l'1,2\,\% en refinar el pas: no és error de discretització sinó el de la hipòtesi de continuïtat de la limitació~\ref{nota:lim}(i) (al llarg de la línia oscil·la entre $0{,}9$ i $2{,}2\,\%$, màxim a la zona de solidificació). A més, el radi final coincideix amb $R_{\min}=R_0\sqrt{\rho_l/\rho_s}=39{,}153$\,mm (conservació de la massa), la solidificació completa a l'eix s'assoleix a $z_S\approx1{,}58$\,m, i l'air gap arriba a $0{,}85$\,mm. L'esquema és, doncs, estable, convergent i consistent amb el balanç d'energia dins de la precisió del model.
+	L'error s'estabilitza al voltant de l'1,2\,\% en refinar el pas, de manera que no és un error de discretització en $z$. Per identificar-ne l'origen s'ha repetit V3 canviant només el contrast de densitat o el model de contorn (traducció a Python del mateix solucionador, \texttt{python/casting\_py.py}, que reprodueix el cas de referència amb les mateixes xifres: 3,879\,mm, 145,6\,kW, $z_S=1{,}58$\,m i $-1{,}23\,\%$; script \texttt{python/run\_balanc.py}):
+	\begin{center}\small
+		\begin{tabular}{lccc}
+			\toprule
+			Cas ($N_z=1200$) & $\Delta\rho/\rho$ & Crosta [mm] & Error del balanç\\
+			\midrule
+			Referència & 0,042 & 3,88 & $-1{,}23\,\%$\\
+			Densitat variable, sense air gap (només $h_c$) & 0,042 & 14,70 & $-1{,}11\,\%$\\
+			$\rho_s=\rho_l$ & 0 & 15,65 & $0{,}000\,\%$\\
+			$\rho_s=\rho_l$, $h_c=500$ (crosta prima) & 0 & 2,23 & $0{,}000\,\%$\\
+			$\rho_s=8175$ (contrast meitat) & 0,021 & 5,42 & $-0{,}61\,\%$\\
+			$\rho_s=8700$ (contrast doble) & 0,081 & 2,67 & $-2{,}47\,\%$\\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	Sense contrast de densitat l'error desapareix (per sota de $0{,}02\,\%$ amb $N_z\geq1200$; $-0{,}21\,\%$ amb $N_z=600$), tant amb crosta gruixuda com amb crosta prima, i amb contrast de densitat persisteix encara que es tregui l'air gap. A més, és proporcional al contrast: $\text{error}\approx-0{,}3\,\Delta\rho/\rho$. Queda demostrat, doncs, que l'error del balanç prové de la hipòtesi de continuïtat de la limitació~\ref{nota:lim}(i) ($v_z$ uniforme amb $\rho$ variable), i no de la discretització, del model de contorn ni de l'air gap. Al llarg de la línia oscil·la entre $0{,}9$ i $2{,}2\,\%$ i és màxim a la zona de solidificació, on $\rho$ canvia. L'estimació d'ordre de magnitud ($\lesssim\Delta\rho/\rho\times\tfrac12\approx2\,\%$, perquè només afecta l'entalpia transportada en estat líquid o pastós) és coherent amb el valor obtingut. A més, el radi final coincideix amb $R_{\min}=R_0\sqrt{\rho_l/\rho_s}=39{,}153$\,mm (conservació de la massa), la solidificació completa a l'eix s'assoleix a $z_S\approx1{,}58$\,m, i l'air gap arriba a $0{,}85$\,mm. L'esquema és, doncs, estable, convergent i consistent amb el balanç d'energia dins de la precisió del model.
 	
-	\paragraph{Sensibilitat dels resultats.} Amb la mateixa implementació, el gruix de crosta a la sortida del motlle (a $f_s=\tfrac12$) i la calor extreta al motlle són:
+	\paragraph{Sensibilitat dels resultats.} Amb la mateixa implementació, el gruix de crosta a la sortida del motlle (a $f_s=\tfrac12$) i la calor extreta al motlle són els de la taula següent. Els casos de velocitat s'han calculat com al script \texttt{run\_sensibilitat.m}, amb $z_{\mathrm{end}}=120\,v_z$ i $N_z=1200$ (és a dir, $\Delta z$ proporcional a $v_z$); amb un pas fix $\Delta z=5$\,mm s'obté 6,00\,mm a 30\,mm/s i 2,57\,mm a 80\,mm/s. La diferència, inferior al $0{,}5\,\%$, és error de discretització i no canvia l'exponent ($-0{,}87$ en tots dos casos).
 \begin{center}\small
 \begin{tabular}{lcc}
 \toprule
@@ -1375,7 +1391,7 @@ $v_z=80$\,mm/s & 2,56 & 179,6\\
 \bottomrule
 \end{tabular}
 \end{center}
-El resultat principal depèn sobretot del model de contacte i d'air gap (un factor 9 entre extrems), més que de $v_z$ (un factor 2,4 entre 30 i 80\,mm/s), i gairebé gens de la malla (3,871 a 3,880\,mm amb $N_r=50$--$200$). Els esprais només canvien el final del pou: $z_S=2{,}02$, $1{,}58$ i $1{,}42$\,m per a $A=500$, $1000$ i $1500$. La calor extreta al motlle és un observable mesurable a planta (cabal i increment de temperatura de l'aigua del motlle) que discrimina entre aquests models, de manera que és la primera dada que cal obtenir per calibrar $h_c$.
+El resultat principal depèn sobretot del model de contacte i d'air gap (un factor 9 entre extrems), més que de $v_z$ (un factor 2,4 entre 30 i 80\,mm/s), i gairebé gens de la malla (3,871 a 3,880\,mm amb $N_r=50$--$200$ i $N_z=600$--$2400$, és a dir, refinant les dues direccions alhora). Els esprais només canvien el final del pou: $z_S=2{,}02$, $1{,}58$ i $1{,}42$\,m per a $A=500$, $1000$ i $1500$. La calor extreta al motlle és un observable mesurable a planta (cabal i increment de temperatura de l'aigua del motlle) que discrimina entre aquests models, de manera que és la primera dada que cal obtenir per calibrar $h_c$.
 
 \subsection{Efecte de la conducció axial}\label{sec:axial}
 	Fins ara s'ha resolt la forma reduïda~\eqref{eq:reduida}, que negligeix $\partial_z(k\,\partial_zT)$. Aquesta subsecció comprova numèricament que això és acceptable, resolent l'equació \emph{completa}~\eqref{eq:general} i comparant-la amb la reduïda.
@@ -1388,7 +1404,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 	
 	Hi ha dues precisions numèriques. (i) L'Euler implícit en $z$ introdueix una difusió axial numèrica $\rho\,c\,v_z\,\Delta z/2$, comparable a la conductivitat real $k$ (uns $520\,\mathrm{W/(m\,K)}$ amb $\Delta z=5$\,mm), de manera que només són fiables les \emph{diferències} entre el model complet i el reduït amb la mateixa malla; per això s'ha afegit també un esquema BDF2, de difusió numèrica $O(\Delta z^2)$. (ii) Els colzes de $f_l(T)$ a $T_s$ i $T_l$ s'arrodoneixen ($C^1$) en $\pm0{,}05$\,K, davant d'una zona pastosa de 2\,K, tant al model reduït com al complet: sense això, el Newton 2D no convergeix, perquè el nucli del pou queda a $T\approx T_l-10^{-3}$\,K durant metres. Les diferències complet $-$ reduït no depenen d'aquest arrodoniment (taula~\ref{tab:axmalla} i text).
 	
-	\paragraph{Verificació amb una solució analítica.} Amb propietats constants, $R$ fix i temperatura superficial $T_w$, l'equació completa té la solució exacta $T-T_w=A\,J_0(\lambda\eta)\,e^{-\mu z}$ amb $J_0(\lambda)=0$, on $\mu$ és l'arrel positiva de $k\mu^2+\rho c v_z\mu-k\lambda^2/R^2=0$. Substituint la solució a l'equació completa es comprova directament: $-\rho c v_z\mu=k(\mu^2-\lambda^2/R^2)$. L'equació reduïda dóna $\mu_0=k\lambda^2/(\rho c v_zR^2)$. Amb $v_z=0{,}05$\,m/s i $R=40$\,mm, $\mu_0=5{,}7139\,\mathrm{m^{-1}}$ i $\mu=5{,}6632\,\mathrm{m^{-1}}$, és a dir, $\mu-\mu_0=-0{,}0507\,\mathrm{m^{-1}}$ ($-0{,}89\,\%$). El solucionador complet ha de reproduir aquest desplaçament:
+	\paragraph{Verificació amb una solució analítica.} Amb propietats constants, $R$ fix i temperatura superficial $T_p$, l'equació completa té la solució exacta $T-T_p=A\,J_0(\lambda\eta)\,e^{-\mu z}$ amb $J_0(\lambda)=0$, on $\mu$ és l'arrel positiva de $k\mu^2+\rho c v_z\mu-k\lambda^2/R^2=0$. Substituint la solució a l'equació completa es comprova directament: $-\rho c v_z\mu=k(\mu^2-\lambda^2/R^2)$. L'equació reduïda dona $\mu_0=k\lambda^2/(\rho c v_zR^2)$. Amb $v_z=0{,}05$\,m/s i $R=40$\,mm, $\mu_0=5{,}7139\,\mathrm{m^{-1}}$ i $\mu=5{,}6632\,\mathrm{m^{-1}}$, és a dir, $\mu-\mu_0=-0{,}0507\,\mathrm{m^{-1}}$ ($-0{,}89\,\%$). El solucionador complet ha de reproduir aquest desplaçament:
 	\begin{table}[H]
 		\centering\small
 		\begin{tabular}{lcccc}
@@ -1406,9 +1422,9 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 		\end{tabular}
 		\caption{Desplaçament $\Delta\mu=\mu-\mu_0$ de la taxa de decaïment: solució numèrica del model complet menys la del reduït, davant del valor exacte ($N_r=100$). Euler implícit és d'ordre~1 i BDF2 d'ordre~2.}\label{tab:axana}
 	\end{table}
-	L'error absolut de $\mu$ amb Euler implícit i $\Delta z=4$\,mm és d'un $1{,}1\,\%$, més gran que l'efecte axial ($0{,}89\,\%$), però el \emph{desplaçament} $\Delta\mu$ es reprodueix amb un error de pocs per cent perquè la difusió numèrica es cancel·la en la diferència. Això confirma que la comparació complet $-$ reduït a la mateixa malla és fiable. Amb BDF2 l'error és $\lesssim0{,}1\,\%$ i no depèn de $N_r$ (50 o 200).
+	Cal distingir dos errors. L'error de cada taxa $\mu$ per separat (que no apareix a la taula) prové de la difusió numèrica de l'Euler implícit, $\approx\mu_0\Delta z/2$, és a dir, un $1{,}1\,\%$ amb $\Delta z=4$\,mm, més gran que l'efecte axial ($0{,}89\,\%$). En canvi, l'error del \emph{desplaçament} $\Delta\mu$ (el que dona la taula) és de $-4{,}4\,\%$ amb $\Delta z=4$\,mm, $-1{,}1\,\%$ amb $\Delta z=1$\,mm i $-0{,}29\,\%$ amb $\Delta z=0{,}25$\,mm: és petit perquè la difusió numèrica es cancel·la en la diferència. Això confirma que la comparació complet $-$ reduït a la mateixa malla és fiable. Amb BDF2 l'error és $\lesssim0{,}1\,\%$ i no depèn de $N_r$ (50 o 200).
 	
-	\paragraph{Comparació al cas físic.} La taula~\ref{tab:axcomp} compara els indicadors de la secció~\ref{sec:post} amb la forma reduïda i amb la completa ($N_r=100$, $N_z=1200$, $z_{\mathrm{end}}=120\,v_z$), per a diverses velocitats d'extracció. Es dóna el nombre de Péclet radial $\mathrm{Pe}_R=v_zR_0/\alpha$, que és el que governa la prova analítica, i el $\mathrm{Pe}_L$ amb $L=z_{\mathrm{end}}$.
+	\paragraph{Comparació al cas físic.} La taula~\ref{tab:axcomp} compara els indicadors de la secció~\ref{sec:post} amb la forma reduïda i amb la completa ($N_r=100$, $N_z=1200$, $z_{\mathrm{end}}=120\,v_z$), per a diverses velocitats d'extracció. Es dona el nombre de Péclet radial $\mathrm{Pe}_R=v_zR_0/\alpha$, que és el que governa la prova analítica, i el $\mathrm{Pe}_L$ amb $L=z_{\mathrm{end}}$.
 	\begin{table}[H]
 		\centering\small
 		\begin{tabular}{rrrccc}
@@ -1422,7 +1438,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 		\end{tabular}
 		\caption{Diferència complet $-$ reduït (Euler implícit): gruix de crosta a la sortida del motlle (en \%), profunditat del pou $z_S$ (en mm; $-0{,}1\,\%$, $-0{,}3\,\%$ i $-0{,}8\,\%$ respectivament) i calor extreta al motlle (en \%). Amb BDF2: crosta $-0{,}39\,\%$ i $-1{,}52\,\%$ a $v_z=50$ i 20\,mm/s.}\label{tab:axcomp}
 	\end{table}
-	A la velocitat de referència (50\,mm/s), la conducció axial canvia la crosta un $0{,}3$--$0{,}4\,\%$ (el valor convergit amb la malla és $-0{,}44\,\%$, uns $-0{,}017$\,mm), la profunditat del pou menys d'1,5\,mm i la calor del motlle un $0{,}01\,\%$. Aquests valors són molt inferiors a la incertesa dels paràmetres a calibrar ($h_c$, $A$ de Nozaki) i a les diferències de la secció anterior. L'efecte creix en reduir $\mathrm{Pe}_R$, com a la prova analítica ($\propto1/\mathrm{Pe}_R^2$), però fins a $v_z=10$\,mm/s continua sent inferior a l'$1{,}8\,\%$ en la crosta i a l'$0{,}8\,\%$ en el pou. \textbf{Per al cas de referència, negligir $\partial_z(k\partial_zT)$ és acceptable}, i ho continua sent per als indicadors integrals fins a $v_z\approx10$\,mm/s. A $v_z=5$\,mm/s, $z_{\mathrm{end}}=0{,}6$\,m és inferior a $\Lmot$ i no hi ha crosta a la sortida del motlle ni $z_S$ (només $\dot Q_{\mathrm{motlle}}$, que canvia un $0{,}4\,\%$).
+	A la velocitat de referència (50\,mm/s), la conducció axial canvia la crosta un $0{,}3$--$0{,}4\,\%$ (el valor convergit amb la malla és $-0{,}44\,\%$, uns $-0{,}017$\,mm), la profunditat del pou uns 2\,mm ($-1{,}8$\,mm a la taula~\ref{tab:axcomp}; aquesta diferència no està resolta amb la malla, taula~\ref{tab:axmalla}) i la calor del motlle un $0{,}01\,\%$. Aquests valors són molt inferiors a la incertesa dels paràmetres a calibrar ($h_c$, $A$ de Nozaki) i a les diferències de la secció anterior. L'efecte creix en reduir $\mathrm{Pe}_R$, com a la prova analítica ($\propto1/\mathrm{Pe}_R^2$), però fins a $v_z=10$\,mm/s no supera l'$1{,}8\,\%$ en la crosta ni el $0{,}8\,\%$ en el pou. \textbf{Per al cas de referència, negligir $\partial_z(k\partial_zT)$ és acceptable}, i ho continua sent per als indicadors integrals fins a $v_z\approx10$\,mm/s. A $v_z=5$\,mm/s, $z_{\mathrm{end}}=0{,}6$\,m és inferior a $\Lmot$ i no hi ha crosta a la sortida del motlle ni $z_S$ (només $\dot Q_{\mathrm{motlle}}$, que canvia un $0{,}4\,\%$).
 	\begin{table}[H]
 		\centering\small
 		\begin{tabular}{lcccc}
@@ -1437,7 +1453,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 		\end{tabular}
 		\caption{Convergència de malla de la diferència complet $-$ reduït (cas de referència, BDF2).}\label{tab:axmalla}
 	\end{table}
-	La taula~\ref{tab:axmalla} mostra que $\Delta$crosta i $\Delta\dot Q$ convergeixen, que $\Delta z_S$ és d'1\,mm o menys i oscil·la al nivell de $\Delta z$ (la diferència és sub-cel·la i no està resolta), i que $\max|\Delta T|$ \emph{no convergeix}: creix en refinar la malla.
+	La taula~\ref{tab:axmalla} mostra que $\Delta\dot Q$ varia poc amb la malla i que $\Delta$crosta no és monòtona ($-0{,}0122$, $-0{,}0155$, $-0{,}0176$ i $-0{,}0166$\,mm) però, a partir de la malla $100\times1200$, és estable a $\pm0{,}001$\,mm; que $|\Delta z_S|$ no supera 1,3\,mm (màxim $-1{,}28$\,mm amb la malla $100\times4800$) i oscil·la al nivell de $\Delta z$ (la diferència és sub-cel·la i no està resolta), i que $\max|\Delta T|$ \emph{no convergeix}: passa d'11,5 a 39,9\,K en refinar la malla. El motiu és que aquest màxim es dona a l'eix, al tancament del pou, on la temperatura cau uns 50\,K en pocs mil·límetres. Allà la diferència puntual és aproximadament el pendent pel desplaçament del front, $|\Delta T|\approx|\partial_zT|\,|\Delta z_S|$: com que el front es resol millor en refinar la malla, $|\partial_zT|$ creix, i el producte també creix encara que $\Delta z_S$ sigui sub-mil·limètric. Per això $\max|\Delta T|$ no és una magnitud convergida i no es fa servir com a resultat (paràgraf següent).
 	
 	\paragraph{On sí hi ha diferències grans (i per què no són un resultat).} Les temperatures puntuals difereixen molt en tres llocs singulars: (a)~a l'eix, al tancament del pou ($z_S$), on $T$ cau uns 50\,K en pocs mil·límetres; (b)~a la superfície, al salt motlle/esprai ($z=\Lmot$), on la condició de contorn és discontínua; i (c)~al cantó d'entrada ($z\to0$, $r=R$), sobretot a velocitat baixa. Aquestes diferències són el producte d'un desplaçament sub-mil·limètric d'un front abrupte per un pendent que s'aguditza amb la malla; per això creixen en refinar i \emph{no} es poden donar com a resultat validat. El model complet suavitza el salt de contorn en una longitud $\sim k/(\rho c v_z)$, cosa que el reduït no pot fer.
 	
@@ -1457,7 +1473,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 		\item \textbf{Gruix de crosta:} $\delta(z)=R(z)-r_S(z)$, on $r_S(z)$ és el radi on la fracció de sòlid val $f_s=\tfrac12$, és a dir, $T=T_l-\Delta T_{\mathrm{reg}}/2$. No es defineix a $T=T_s$: en coure pur la superfície queda just per sobre del sòlidus i l'indicador depèn massa de $\Delta T_{\mathrm{reg}}$ (secció~\ref{sec:resprot}).
 		\item \textbf{Air gap:} $R_a(z)=R_0-R(z)$ (recordant que és una cota superior, nota~\ref{nota:lim}).
 		\item \textbf{Calor extreta al motlle:} $Q_{\mathrm{motlle}}=\int_0^{\Lmot}\qext\,2\pi R\,\rd z$; és comparable amb el balanç d'aigua mesurat a planta.
-		\item \textbf{Indicador de \emph{breakout}:} $\delta(\Lmot)/R(\Lmot)$ davant d'un valor mínim calibrat amb dades de planta; la comprovació de coherència és $\delta(\Lmot)\propto v_z^{-1/2}$.
+		\item \textbf{Indicador de \emph{breakout}:} $\delta(\Lmot)/R(\Lmot)$ davant d'un valor mínim calibrat amb dades de planta; la comprovació de coherència és que $\delta(\Lmot)\propto v_z^{p}$ amb $-1\le p\le-1/2$ (nota~\ref{nota:escala}; el model dona $p\approx-0{,}87$).
 		\item \textbf{Perfil superficial:} $\Tcu(z)$ i $\qext(z)$ per veure on se situen els salts (sortida del motlle, esprais).
 	\end{itemize}
 	
@@ -1481,13 +1497,13 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 	%=====================================================================
 	\paragraph{El model.} S'ha construït i deduït, a partir de la conservació de la massa i de l'energia, un model axisimètric estacionari de la colada contínua de coure que acobla (i) la conducció amb advecció i calor latent (mètode de l'entalpia amb zona pastosa), (ii) el radi de la barra $R(z)$ i l'\emph{air gap} derivats de la contracció per solidificació, i (iii) els contorns no lineals del motlle (contacte, conducció i radiació a l'air gap) i de l'espraiat (correlació de Nozaki, radiació i convecció natural). L'esquema numèric inicial (explícit) és inestable amb les mides de malla raonables ($\Gamma+\mathrm{Fo}_r\lesssim\tfrac12$); s'ha substituït per un esquema de volums finits implícit, conservatiu i resolt amb Newton.
 	
-	\paragraph{Verificació.} El codi reprodueix les solucions de referència: l'error respecte de la sèrie de Bessel (V1) es divideix per $2$ en doblar $N_z$ (de $6{,}3\times10^{-3}$ a $1{,}6\times10^{-3}$), i respecte de la solució de Neumann (V2) baixa per sota del $0{,}5\,\%$ amb la malla fina. En el cas de referència, el gruix de crosta varia només de $3{,}871$ a $3{,}880$\,mm en passar de $N_r=50$ a $200$. El balanç global d'energia es tanca amb un error d'aproximadament $1{,}2\,\%$, que no prové de la discretització sinó de la inconsistència de continuïtat del model (limitació~(i)).
+	\paragraph{Verificació.} El codi reprodueix les solucions de referència: l'error respecte de la sèrie de Bessel (V1) es divideix per $2$ en doblar $N_z$ (de $6{,}3\times10^{-3}$ a $1{,}6\times10^{-3}$), i respecte de la solució de Neumann (V2) baixa per sota del $0{,}5\,\%$ amb la malla fina. En el cas de referència, el gruix de crosta varia només de $3{,}871$ a $3{,}880$\,mm en passar de $N_r=50$ ($N_z=600$) a $N_r=200$ ($N_z=2400$). El balanç global d'energia es tanca amb un error d'aproximadament $1{,}2\,\%$, que no prové de la discretització en $z$; prové de la inconsistència de continuïtat del model (limitació~(i)): és proporcional al contrast de densitat ($\approx-0{,}3\,\Delta\rho/\rho$), s'anul·la quan $\rho_s=\rho_l$ i persisteix encara que es tregui l'air gap.
 	
 	\paragraph{Resultats principals (cas de referència).} A la sortida del motlle la crosta fa $3{,}9$\,mm (definida a $f_s=\tfrac12$), l'air gap és de $0{,}16$\,mm, i la calor extreta al motlle és $\dot Q_{\mathrm{motlle}}\approx146$\,kW. El pou líquid acaba a $z_S\approx1{,}58$\,m, dins del tram d'esprais.
 	
-	\paragraph{Conducció axial.} La forma reduïda negligeix la conducció axial. S'ha comprovat resolent l'equació completa en 2D (secció~\ref{sec:axial}), verificada amb una solució analítica (error del desplaçament de la taxa de decaïment $\lesssim0{,}1\,\%$ amb BDF2). A la velocitat de referència la crosta canvia un $-0{,}3$--$-0{,}4\,\%$, la profunditat del pou menys d'1,5\,mm i la calor del motlle un $0{,}01\,\%$; fins a $v_z\approx10$\,mm/s els indicadors integrals canvien menys de l'$1{,}8\,\%$. Les temperatures puntuals sí que difereixen molt en tres llocs singulars (tancament del pou, salt motlle/esprai i entrada), però aquestes diferències no convergeixen amb la malla i no es presenten com a resultat.
+	\paragraph{Conducció axial.} La forma reduïda negligeix la conducció axial. S'ha comprovat resolent l'equació completa en 2D (secció~\ref{sec:axial}), verificada amb una solució analítica (error del desplaçament de la taxa de decaïment $\lesssim0{,}1\,\%$ amb BDF2). A la velocitat de referència la crosta canvia un $-0{,}3$--$-0{,}4\,\%$, la profunditat del pou uns 2\,mm (diferència no resolta amb la malla) i la calor del motlle un $0{,}01\,\%$; fins a $v_z\approx10$\,mm/s els indicadors integrals canvien menys de l'$1{,}8\,\%$. Les temperatures puntuals sí que difereixen molt en tres llocs singulars (tancament del pou, salt motlle/esprai i entrada), però aquestes diferències no convergeixen amb la malla i no es presenten com a resultat.
 	
-	\paragraph{Què mana en el resultat.} El gruix de crosta a la sortida del motlle depèn sobretot del model de contacte i d'air gap: va d'$1{,}6$ a $4{,}6$\,mm quan $h_c$ passa de $500$ a $10\,000\,\mathrm{W/(m^2K)}$, i arriba a $14{,}7$\,mm si es negligeix l'air gap. Com que el radi s'obté de la contracció global, l'air gap calculat és una cota superior; per tant la crosta real ha de quedar \emph{dins d'un interval} $\approx3{,}9$--$14{,}7$\,mm, no en un valor puntual. La velocitat d'extracció hi influeix en la direcció esperada ($\delta\propto v_z^{-1/2}$, de $6{,}0$ a $2{,}6$\,mm per a $v_z=30$--$80$\,mm/s) i els esprais només desplacen l'extrem del pou ($z_S=2{,}02$, $1{,}58$ i $1{,}42$\,m per a $A=500$, $1000$ i $1500$).
+	\paragraph{Què mana en el resultat.} El gruix de crosta a la sortida del motlle depèn sobretot del model de contacte i d'air gap: va d'$1{,}6$ a $4{,}6$\,mm quan $h_c$ passa de $500$ a $10\,000\,\mathrm{W/(m^2K)}$, i arriba a $14{,}7$\,mm si es negligeix l'air gap. L'interval de valors possibles es justifica així: (a)~com que el radi s'obté de la contracció de \emph{tota} la secció (limitació~(ii)), l'air gap calculat és una cota superior de l'air gap real; un air gap més gran vol dir més resistència tèrmica i menys calor extreta, de manera que la crosta calculada ($3{,}9$\,mm) és una \emph{cota inferior}; (b)~l'altre extrem físic és l'air gap nul, on només actua la resistència de contacte $1/h_c$, que dona la \emph{cota superior} ($14{,}7$\,mm). Per tant, la crosta real ha de quedar dins de l'interval $\approx3{,}9$--$14{,}7$\,mm. Aquest interval és vàlid \emph{només per a $h_c=2000\,\mathrm{W/(m^2K)}$}: com que $h_c$ tampoc no està calibrat, l'interval real és més ample (per exemple, amb $h_c=500$ la cota inferior baixa a 1,6\,mm), i per això la primera dada de planta que cal obtenir és la calor extreta al motlle. La velocitat d'extracció hi influeix en la direcció esperada (de $6{,}0$ a $2{,}6$\,mm per a $v_z=30$--$80$\,mm/s, és a dir, $\delta\propto v_z^{-0{,}87}$, entre el límit de conducció $v_z^{-1/2}$ i el de resistència de contorn $v_z^{-1}$; nota~\ref{nota:escala}) i els esprais només desplacen l'extrem del pou ($z_S=2{,}02$, $1{,}58$ i $1{,}42$\,m per a $A=500$, $1000$ i $1500$).
 	
 	\paragraph{Limitacions i pas següent.} Les propietats de l'annex~\ref{ann:props} són orientatives i els contorns no s'han calibrat amb dades de planta. La mesura que més redueix la incertesa és el balanç d'aigua del motlle ($\dot Q_{\mathrm{motlle}}=\dot m_wc_w\Delta T_w$), perquè discrimina directament entre els models de contacte; amb ella es calibra $h_c$ i, a continuació, es valida amb temperatures i longitud de pou mesurades (secció~\ref{sec:vv}). Les ampliacions de la secció~\ref{sec:ampl} suprimeixen les limitacions restants sense canviar l'estructura del mètode.
 	
@@ -1528,7 +1544,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 			\toprule
 			\textbf{Magnitud} & \textbf{Expressió} & \textbf{Valor}\\
 			\midrule
-			$\alpha_s=k_s/(\rho_sC_{p,s})$ & $330/(8350\cdot495)$ & $\approx8\times10^{-5}\,\mathrm{m^2/s}$\\
+			$\alpha_s=k_s/(\rho_sC_{p,s})$ & $330/(8350\cdot500)$ & $\approx8\times10^{-5}\,\mathrm{m^2/s}$\\
 			$\beta=\alpha_s/v_z$, $v_z=0{,}1$\,m/s & $8\times10^{-5}/0{,}1$ & $\approx0{,}8$\,mm\\
 			$\mathrm{Pe}_L$, $L=5$\,m & $v_zL/\alpha_s$ & $\approx6\times10^{3}$\\
 			$\Delta r_{\min}$ de l'esquema base & $4\beta$ & $\approx3{,}2$\,mm\\
@@ -1545,7 +1561,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 	Les dues solucions següents s'utilitzen per verificar el codi (proves V1 i V2 de la secció~\ref{sec:vv}). Es dedueixen aquí a partir de l'equació de la calor, sense suposar cap resultat.
 	
 	\subsection{Cilindre amb temperatura superficial constant: sèrie de Bessel}
-	Amb propietats constants i sense canvi de fase, l'equació reduïda~\eqref{eq:reduida} és l'equació de la calor transitòria $\partial_tT=\alpha\,\frac1r\partial_r(r\,\partial_rT)$ amb $t=z/v_z$. Amb les variables adimensionals $\theta=(T-T_w)/(T_0-T_w)$, $\eta=r/R_0$ i $\mathrm{Fo}=\alpha t/R_0^2$, el problema és
+	Amb propietats constants i sense canvi de fase, l'equació reduïda~\eqref{eq:reduida} és l'equació de la calor transitòria $\partial_tT=\alpha\,\frac1r\partial_r(r\,\partial_rT)$ amb $t=z/v_z$. Amb les variables adimensionals $\theta=(T-T_p)/(T_0-T_p)$, $\eta=r/R_0$ i $\mathrm{Fo}=\alpha t/R_0^2$, el problema és
 	\begin{equation*}
 		\pd\theta{\mathrm{Fo}}=\frac1\eta\pd{}{\eta}\!\left(\eta\pd\theta\eta\right),\qquad\theta(\eta,0)=1,\quad\theta(1,\mathrm{Fo})=0,\quad\theta\ \text{fitada a }\eta=0 .
 	\end{equation*}
@@ -1580,32 +1596,32 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 	\end{enumerate}
 	\begin{resultat}
 		\begin{equation*}
-			\frac{T-T_w}{T_0-T_w}=\sum_{n=1}^{\infty}\frac{2}{\lambda_nJ_1(\lambda_n)}\,J_0(\lambda_n\eta)\,e^{-\lambda_n^2\mathrm{Fo}},\qquad J_0(\lambda_n)=0 .
+			\frac{T-T_p}{T_0-T_p}=\sum_{n=1}^{\infty}\frac{2}{\lambda_nJ_1(\lambda_n)}\,J_0(\lambda_n\eta)\,e^{-\lambda_n^2\mathrm{Fo}},\qquad J_0(\lambda_n)=0 .
 		\end{equation*}
 	\end{resultat}
-	Per al primer mode, $\lambda_1=2{,}405$ i $J_1(\lambda_1)=0{,}5191$, de manera que $C_1=1{,}602$ i, al centre, $\theta(0)\approx1{,}602\,e^{-5{,}783\,\mathrm{Fo}}$; els modes superiors decauen molt més de pressa ($\lambda_2^2=30{,}5$) i el primer mode representa la sèrie amb un error inferior a l'1\,\% a partir de $\mathrm{Fo}\gtrsim0{,}2$ (a $\mathrm{Fo}=0{,}1$ en sobreestima el valor un 6\,\%, i a $\mathrm{Fo}=0{,}05$ un 21\,\%). Comprovació numèrica: a $\mathrm{Fo}=0{,}05$ la sèrie dóna $\theta(0)=0{,}98710$, i una solució independent per diferències finites (200 intervals radials) en dóna $0{,}98709$.
+	Per al primer mode, $\lambda_1=2{,}405$ i $J_1(\lambda_1)=0{,}5191$, de manera que $C_1=1{,}602$ i, al centre, $\theta(0)\approx1{,}602\,e^{-5{,}783\,\mathrm{Fo}}$; els modes superiors decauen molt més de pressa ($\lambda_2^2=30{,}5$) i el primer mode representa la sèrie amb un error inferior a l'1\,\% a partir de $\mathrm{Fo}\gtrsim0{,}2$ (a $\mathrm{Fo}=0{,}1$ en sobreestima el valor un 6\,\%, i a $\mathrm{Fo}=0{,}05$ un 21\,\%). Comprovació numèrica: a $\mathrm{Fo}=0{,}05$ la sèrie dona $\theta(0)=0{,}98710$, i una solució independent per diferències finites (200 intervals radials) en dona $0{,}98709$.
 	
 	\subsection{Solidificació d'un sòlid semiinfinit: solució de Neumann}
-	Es considera el semiespai $x>0$ ple de líquid a la temperatura de fusió $T_m$ (sense superescalfament) i la paret $x=0$ mantinguda a $T_w<T_m$. El sòlid ocupa $0<x<s(t)$.
+	Es considera el semiespai $x>0$ ple de líquid a la temperatura de fusió $T_m$ (sense superescalfament) i la paret $x=0$ mantinguda a $T_p<T_m$. El sòlid ocupa $0<x<s(t)$.
 	\begin{enumerate}[leftmargin=*,labelsep=0.6em,label=\textbf{Pas \arabic*.}]
-		\item \textbf{Equacions.} Al sòlid, $\partial_tT=\alpha_s\,\partial_x^2T$ amb $T(0,t)=T_w$ i $T(s,t)=T_m$. A la interfase, un balanç d'energia: quan la interfase avança $\rd s$ en un temps $\rd t$, es solidifica una massa $\rho_s\,\rd s$ per unitat d'àrea i s'allibera $\rho_sL_f\,\rd s$; aquesta calor la condueix el sòlid cap a la paret, $k_s\,\partial_xT|_{s}\,\rd t$ (el líquid és isoterm a $T_m$ i no condueix). Per tant,
+		\item \textbf{Equacions.} Al sòlid, $\partial_tT=\alpha_s\,\partial_x^2T$ amb $T(0,t)=T_p$ i $T(s,t)=T_m$. A la interfase, un balanç d'energia: quan la interfase avança $\rd s$ en un temps $\rd t$, es solidifica una massa $\rho_s\,\rd s$ per unitat d'àrea i s'allibera $\rho_sL_f\,\rd s$; aquesta calor la condueix el sòlid cap a la paret, $k_s\,\partial_xT|_{s}\,\rd t$ (el líquid és isoterm a $T_m$ i no condueix). Per tant,
 		\begin{equation*}
 			\rho_sL_f\,\dot s=k_s\left.\pd Tx\right|_{x=s}.
 		\end{equation*}
 		\item \textbf{Variable de semblança.} Amb $\xi=x/(2\sqrt{\alpha_st})$: $\partial_tT=-\dfrac{\xi}{2t}T^{\prime}$ i $\partial_x^2T=\dfrac{T^{\prime\prime}}{4\alpha_st}$. L'equació de la calor es redueix a $T^{\prime\prime}+2\xi\,T^{\prime}=0$, de solució $T^{\prime}=c\,e^{-\xi^2}$, és a dir, $T=a+b\,\mathrm{erf}(\xi)$ amb $\mathrm{erf}(\xi)=\frac2{\sqrt\pi}\int_0^\xi e^{-u^2}\rd u$.
-		\item \textbf{Condicions de contorn.} $T(0)=T_w$ dóna $a=T_w$. La interfase ha d'estar a $T=T_m$ per a tot temps, cosa que només és possible si és a $\xi=\lambda$ constant: $s=2\lambda\sqrt{\alpha_st}$. Llavors $b=(T_m-T_w)/\mathrm{erf}(\lambda)$.
-		\item \textbf{Condició de Stefan.} Amb $\partial_xT|_s=b\,e^{-\lambda^2}/\sqrt{\pi\alpha_st}$ i $\dot s=\lambda\sqrt{\alpha_s/t}$, la condició del pas 1 dóna $\rho_sL_f\lambda\sqrt{\alpha_s/t}=k_sb\,e^{-\lambda^2}/\sqrt{\pi\alpha_st}$, i amb $\alpha_s=k_s/(\rho_sC_{p,s})$:
+		\item \textbf{Condicions de contorn.} $T(0)=T_p$ dona $a=T_p$. La interfase ha d'estar a $T=T_m$ per a tot temps, cosa que només és possible si és a $\xi=\lambda$ constant: $s=2\lambda\sqrt{\alpha_st}$. Llavors $b=(T_m-T_p)/\mathrm{erf}(\lambda)$.
+		\item \textbf{Condició de Stefan.} Amb $\partial_xT|_s=b\,e^{-\lambda^2}/\sqrt{\pi\alpha_st}$ i $\dot s=\lambda\sqrt{\alpha_s/t}$, la condició del pas 1 dona $\rho_sL_f\lambda\sqrt{\alpha_s/t}=k_sb\,e^{-\lambda^2}/\sqrt{\pi\alpha_st}$, i amb $\alpha_s=k_s/(\rho_sC_{p,s})$:
 		\begin{equation*}
-			\lambda\,e^{\lambda^2}\,\mathrm{erf}(\lambda)=\frac{\mathrm{Ste}_s}{\sqrt\pi},\qquad\mathrm{Ste}_s=\frac{C_{p,s}\,(T_m-T_w)}{L_f}.
+			\lambda\,e^{\lambda^2}\,\mathrm{erf}(\lambda)=\frac{\mathrm{Ste}_s}{\sqrt\pi},\qquad\mathrm{Ste}_s=\frac{C_{p,s}\,(T_m-T_p)}{L_f}.
 		\end{equation*}
 	\end{enumerate}
-	Per a $\mathrm{Ste}_s\ll1$, $\mathrm{erf}(\lambda)\approx2\lambda/\sqrt\pi$ i $e^{\lambda^2}\approx1$, de manera que $\lambda\approx\sqrt{\mathrm{Ste}_s/2}$ i $\delta=s\approx\sqrt{2\,\mathrm{Ste}_s\,\alpha_st}$. Com que $t=z/v_z$, el gruix creix com $\delta\propto v_z^{-1/2}$. Aquesta solució només és aplicable mentre $\delta\ll R_0$ (la curvatura és negligible).
+	Per a $\mathrm{Ste}_s\ll1$, $\mathrm{erf}(\lambda)\approx2\lambda/\sqrt\pi$ i $e^{\lambda^2}\approx1$, de manera que $\lambda\approx\sqrt{\mathrm{Ste}_s/2}$ i $\delta=s\approx\sqrt{2\,\mathrm{Ste}_s\,\alpha_st}$. Com que $t=z/v_z$, el gruix creix com $\delta\propto v_z^{-1/2}$. Aquesta solució només és aplicable mentre $\delta\ll R_0$ (la curvatura és negligible) i amb temperatura de paret imposada; amb una resistència de contorn dominant (com l'air gap del motlle) l'exponent s'apropa a $-1$ (nota~\ref{nota:escala}).
 	
 	%=====================================================================
 	\section{Eines numèriques bàsiques}\label{ann:num}
 	%=====================================================================
 	\subsection{Mètode de Newton}
-	Per a una equació escalar $F(T)=0$, un desenvolupament de Taylor dóna $F(T+\delta)=F(T)+F^{\prime}(T)\,\delta+\mathcal O(\delta^2)$; imposant $F(T+\delta)\approx0$ s'obté $\delta=-F/F^{\prime}$ i es repeteix. Per a un sistema $\mathbf F(\mathbf T)=\mathbf 0$ la derivada és el jacobià $J_{ik}=\partial F_i/\partial T_k$ i cada iteració resol $\mathbf J\,\boldsymbol\delta=-\mathbf F$. Prop de la solució la convergència és quadràtica. Si el jacobià és aproximat (aquí es negligeixen $\rd\rho/\rd T$ i $\rd k/\rd T$), la solució no canvia, perquè ve determinada per $\mathbf F=\mathbf0$, que s'avalua exactament; només es perd velocitat de convergència. Si les iteracions oscil·len (per exemple, a les discontinuïtats de $\Cst$), s'actualitza amb $\mathbf T\leftarrow\mathbf T+\omega\,\boldsymbol\delta$ i $0<\omega\le1$.
+	Per a una equació escalar $F(T)=0$, un desenvolupament de Taylor dona $F(T+\delta)=F(T)+F^{\prime}(T)\,\delta+\mathcal O(\delta^2)$; imposant $F(T+\delta)\approx0$ s'obté $\delta=-F/F^{\prime}$ i es repeteix. Per a un sistema $\mathbf F(\mathbf T)=\mathbf 0$ la derivada és el jacobià $J_{ik}=\partial F_i/\partial T_k$ i cada iteració resol $\mathbf J\,\boldsymbol\delta=-\mathbf F$. Prop de la solució la convergència és quadràtica. Si el jacobià és aproximat (aquí es negligeixen $\rd\rho/\rd T$ i $\rd k/\rd T$), la solució no canvia, perquè ve determinada per $\mathbf F=\mathbf0$, que s'avalua exactament; només es perd velocitat de convergència. Si les iteracions oscil·len (per exemple, a les discontinuïtats de $\Cst$), s'actualitza amb $\mathbf T\leftarrow\mathbf T+\omega\,\boldsymbol\delta$ i $0<\omega\le1$.
 	
 	\subsection{Algorisme de Thomas}
 	Un sistema tridiagonal $a_ix_{i-1}+b_ix_i+c_ix_{i+1}=d_i$ ($i=0,\dots,N$, $a_0=c_N=0$) es resol amb eliminació gaussiana aprofitant l'estructura. Eliminació cap endavant:
@@ -1622,7 +1638,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 	\end{finalitat}
 	
 	\subsection{Estructura i ús}
-	Els fitxers han d'estar a la mateixa carpeta (\texttt{matlab/}); no calen paquets addicionals. Des de MATLAB, dins d'aquesta carpeta, n'hi ha prou amb executar els scripts per ordre: primer \texttt{run\_verificacio} (taules V1, V2 i convergència de malla de la secció~\ref{sec:resprot}), després \texttt{run\_referencia} (cas de referència i figures~\ref{fig:mat1} i~\ref{fig:mat2}) i finalment \texttt{run\_sensibilitat} (taula de sensibilitat i figura~\ref{fig:mat3}). Cada cas del solucionador triga de l'ordre de segons; l'script de verificació complet (V2 amb $N_r=4000$ inclòs) triga alguns minuts.
+	{\emergencystretch=3em Els fitxers han d'estar a la mateixa carpeta (\texttt{matlab/}); no calen paquets addicionals. Des de MATLAB, dins d'aquesta carpeta, n'hi ha prou amb executar els scripts per ordre: primer \texttt{run\_verificacio} (taules V1, V2 i convergència de malla de la secció~\ref{sec:resprot}), després \texttt{run\_referencia} (cas de referència i figures~\ref{fig:mat1} i~\ref{fig:mat2}) i finalment \texttt{run\_sensibilitat} (taula de sensibilitat i figura~\ref{fig:mat3}). Cada cas del solucionador triga de l'ordre de segons; l'script de verificació complet (V2 amb $N_r=4000$ inclòs) triga alguns minuts.\par}
 	\begin{center}\small
 		\begin{tabular}{lp{9.5cm}}
 			\toprule
@@ -1723,6 +1739,7 @@ El resultat principal depèn sobretot del model de contacte i d'air gap (un fact
 		\bibitem{patankar} S.~V.~Patankar, \emph{Numerical Heat Transfer and Fluid Flow}, Hemisphere, 1980.
 		\bibitem{voller} V.~R.~Voller i C.~Prakash, ``A fixed grid numerical modelling methodology for convection--diffusion mushy region phase-change problems'', \emph{Int.\ J.\ Heat Mass Transfer} 30(8), 1709--1719, 1987.
 		\bibitem{nozaki} T.~Nozaki, J.~Matsuno, K.~Murata, H.~Ooi i M.~Kodama, ``A secondary cooling pattern for preventing surface cracks of continuous casting slab'', \emph{Trans.\ ISIJ} 18(6), 330--338, 1978. doi:10.2355/isijinternational1966.18.330
+		\bibitem{nozaki76} T.~Nozaki, J.~Matsuno, K.~Murata, H.~Ooi i M.~Kodama, ``Secondary cooling pattern for the prevention of surface cracks of continuous casting slab'' (en japonès), \emph{Tetsu-to-Hagané} 62(12), 1503, 1976. doi:10.2355/tetsutohagane1955.62.12\_1503
 		\bibitem{mills} K.~C.~Mills, \emph{Recommended Values of Thermophysical Properties for Selected Commercial Alloys}, Woodhead Publishing, 2002.
 	\end{thebibliography}
 	

@@ -43,6 +43,8 @@ All equations are derived step by step from basic principles (mass and energy co
 | `matlab/run_sensibilitat.m` | Sensitivity analysis |
 | `matlab/fig_*.png` | Figures produced by `run_referencia` and `run_sensibilitat` (used in the document) |
 | `axial/` | Independent 2D check of the axial-conduction approximation |
+| `python/casting_py.py` | Independent Python translation of the solver and post-processing (reproduces the reference case) |
+| `python/run_balanc.py` | Test of the origin of the energy-balance error (verification V3) |
 
 ## Running the code
 
@@ -64,6 +66,12 @@ r = casting_post(out);
 ```
 
 The 2D axial check runs from `axial/` with `run_axial` (about 45 minutes).
+
+The Python version needs `numpy` and `scipy`. From `python/`:
+
+```bash
+python run_balanc.py
+```
 
 ## Building the PDF
 
